@@ -117,7 +117,7 @@ struct HoaDonDetailView: View {
         case tienMat, chuyenKhoan, rollback, ghiNo, xoa, doiPhuongThuc, doiPhanLoai
         case ship(String)
         /// Trả bằng Xu: số Xu sẽ trừ (đã tính min(còn lại, Xu hiện có)) + tên khách để xác nhận đúng người.
-        case xu(soXu: Double, ten: String)
+        case xu(soXu: Double, ten: String, conThu: Double)
 
         var id: String {
             switch self {
@@ -143,7 +143,9 @@ struct HoaDonDetailView: View {
             case .doiPhuongThuc: return "Đổi phương thức thanh toán?"
             case .doiPhanLoai: return "Đổi phân loại đơn?"
             case .ship(let name): return "Gán shipper \(name)?"
-            case .xu(let soXu, let ten): return "Trừ \(HoaDonDetailView.soXu(soXu)) Xu trong ví của \(ten)?"
+            case .xu(let soXu, let ten, let conThu):
+                let cau = "Trừ \(HoaDonDetailView.soXu(soXu)) Xu trong ví của \(ten)?"
+                return conThu > 0 ? cau + " Còn \(HoaDonFormatting.money(conThu)) thu sau." : cau
             }
         }
 
@@ -191,7 +193,18 @@ struct HoaDonDetailView: View {
                         let (icon, text) = HoaDonFormatting.tachIconGhiChu(gc)
                         iconRow(icon, text)
                     }
-                    if let tk = d.tenTaiKhoan, !tk.isEmpty { iconRow("person", "Tạo bởi: \(tk)") }
+                    // Góc phải dưới thẻ khách, ngay dưới dòng Xu = nút trả bằng Xu (chủ quán chọn chỗ 01/12/2026).
+                    let soXuDung = soXuDungDuoc(d)
+                    if d.tenTaiKhoan?.isEmpty == false || soXuDung > 0 {
+                        HStack(alignment: .center, spacing: 8) {
+                            if let tk = d.tenTaiKhoan, !tk.isEmpty {
+                                iconRow("person", "Tạo bởi: \(tk)")
+                            } else {
+                                Spacer()
+                            }
+                            if soXuDung > 0 { nutDungXu(d, soXu: soXuDung) }
+                        }
+                    }
                 }
 
                 if let chiTiet = d.chiTietHoaDons, !chiTiet.isEmpty {
@@ -483,21 +496,6 @@ struct HoaDonDetailView: View {
                 }
             }
 
-            // Trả bằng Xu ví khách (chủ quán 01/12/2026) — chỉ hiện khi dùng được: đơn còn tiền, có khách, khách còn
-            // Xu, không phải đơn App/Mua hộ (khách của đơn là shipper — backend cũng chặn). Xu thiếu thì trừ hết Xu,
-            // phần còn lại thu F1/F4 như thường.
-            if let xu = xuApp, xu.xuHienTai > 0, d.conLai > 0, d.khachHangId?.isEmpty == false,
-               d.phanLoai != "App", d.phanLoai != "Mh" {
-                let soXu = min(d.conLai, xu.xuHienTai)
-                let ten = d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : "khách"
-                let caption = soXu < d.conLai
-                    ? "Trả \(Self.soXu(soXu)) Xu · còn \(Self.soXu(d.conLai - soXu))đ thu sau"
-                    : "Trả bằng Xu · \(Self.soXu(soXu)) Xu (ví \(Self.soXu(xu.xuHienTai)))"
-                ActionButtonView(icon: AppIcon.viXu, code: nil, caption: caption, color: .warningColor, compact: true) {
-                    pendingAction = .xu(soXu: soXu, ten: ten)
-                }
-            }
-
             // Hàng 2 = Gửi Bill/Gửi link/Sửa đơn/Del, hàng 3 = Đổi phân loại/Đổi phương thức/Xoá thanh
             // toán/Nhận đơn (giữ nguyên).
             LazyVGrid(columns: fourColumns, spacing: 6) {
@@ -678,6 +676,35 @@ struct HoaDonDetailView: View {
         }
         .multilineTextAlignment(.trailing)
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// Số Xu trừ được cho đơn này (0 = không hiện nút): đơn còn tiền, có khách, khách còn Xu, không phải đơn
+    /// App/Mua hộ (khách của đơn là shipper — backend cũng chặn). Xu thiếu thì trừ hết Xu, còn lại thu F1/F4.
+    private func soXuDungDuoc(_ d: HoaDonDetailDto) -> Double {
+        guard let xu = xuApp, xu.xuHienTai > 0, d.conLai > 0, d.khachHangId?.isEmpty == false,
+              d.phanLoai != "App", d.phanLoai != "Mh" else { return 0 }
+        return min(d.conLai, xu.xuHienTai)
+    }
+
+    private func nutDungXu(_ d: HoaDonDetailDto, soXu: Double) -> some View {
+        Button {
+            let ten = d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : "khách"
+            pendingAction = .xu(soXu: soXu, ten: ten, conThu: d.conLai - soXu)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: AppIcon.viXu)
+                Text("Dùng \(Self.soXu(soXu)) Xu")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(.white)
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Color.brandPrimary, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .disabled(busy)
     }
 
     /// "12.500" — cùng định dạng số tiền nhưng không kèm "đ".
