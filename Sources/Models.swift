@@ -128,6 +128,8 @@ struct HoaDonPaymentBriefDto: Decodable, Identifiable {
     /// null = thu tay; có giá trị = SePay webhook tự thu — không cho "Đổi phương thức"/"Hoàn tác"
     /// (khớp guard Backend HoaDonTrangThaiService.RollbackAsync/ChiTietHoaDonThanhToanService.DoiPhuongThucAsync).
     let tuDongLuc: String?
+    /// Dòng Xu nhân viên trừ hộ khách, còn hoàn được (hôm nay) — nil với backend cũ.
+    let hoanXuDuoc: Bool?
 }
 
 struct HoaDonDetailDto: Decodable {

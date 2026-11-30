@@ -1262,10 +1262,16 @@ actor APIClient {
         return await executeAction(req)
     }
 
-    /// Trả bằng Xu ví khách (chủ quán 01/12/2026) — server tự lấy khách của đơn và trừ min(còn lại, số dư Xu);
-    /// Xu thiếu thì phần còn lại thu tiền mặt/CK như thường.
-    func thuXu(hoaDonId: String) async -> ActionResult {
-        let req = makeRequest("/api/HoaDon/\(hoaDonId)/xu", method: "PUT", body: Data("{}".utf8))
+    /// Trả bằng Xu ví khách (chủ quán 01/12/2026) — server tự lấy khách của đơn; soXu = số nhân viên đã xác nhận,
+    /// ví/đơn vừa đổi khác số này thì server từ chối.
+    func thuXu(hoaDonId: String, soXu: Double) async -> ActionResult {
+        let req = makeRequest("/api/HoaDon/\(hoaDonId)/xu", method: "PUT", body: jsonBody(["soXu": soXu]))
+        return await executeAction(req)
+    }
+
+    /// Gạt tắt công tắc Xu: hoàn RIÊNG phần Xu nhân viên đã trừ hôm nay, không đụng khoản thu khác.
+    func hoanXu(hoaDonId: String) async -> ActionResult {
+        let req = makeRequest("/api/HoaDon/\(hoaDonId)/xu", method: "DELETE")
         return await executeAction(req)
     }
 
