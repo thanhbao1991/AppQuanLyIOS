@@ -116,6 +116,8 @@ struct HoaDonDetailView: View {
     private enum PendingAction: Identifiable {
         case tienMat, chuyenKhoan, rollback, ghiNo, xoa, doiPhuongThuc, doiPhanLoai
         case ship(String)
+        /// Trả bằng Xu: số Xu sẽ trừ (đã tính min(còn lại, Xu hiện có)) + tên khách để xác nhận đúng người.
+        case xu(soXu: Double, ten: String)
 
         var id: String {
             switch self {
@@ -127,6 +129,7 @@ struct HoaDonDetailView: View {
             case .doiPhuongThuc: return "doiPhuongThuc"
             case .doiPhanLoai: return "doiPhanLoai"
             case .ship(let name): return "ship-\(name)"
+            case .xu: return "xu"
             }
         }
 
@@ -140,6 +143,7 @@ struct HoaDonDetailView: View {
             case .doiPhuongThuc: return "Đổi phương thức thanh toán?"
             case .doiPhanLoai: return "Đổi phân loại đơn?"
             case .ship(let name): return "Gán shipper \(name)?"
+            case .xu(let soXu, let ten): return "Trừ \(HoaDonDetailView.soXu(soXu)) Xu trong ví của \(ten)?"
             }
         }
 
@@ -149,6 +153,7 @@ struct HoaDonDetailView: View {
             case .ghiNo: return "Ghi nợ"
             case .rollback: return "Hoàn tác"
             case .ship: return "Xác nhận"
+            case .xu: return "Trừ Xu"
             default: return "Xác nhận"
             }
         }
@@ -478,6 +483,21 @@ struct HoaDonDetailView: View {
                 }
             }
 
+            // Trả bằng Xu ví khách (chủ quán 01/12/2026) — chỉ hiện khi dùng được: đơn còn tiền, có khách, khách còn
+            // Xu, không phải đơn App/Mua hộ (khách của đơn là shipper — backend cũng chặn). Xu thiếu thì trừ hết Xu,
+            // phần còn lại thu F1/F4 như thường.
+            if let xu = xuApp, xu.xuHienTai > 0, d.conLai > 0, d.khachHangId?.isEmpty == false,
+               d.phanLoai != "App", d.phanLoai != "Mh" {
+                let soXu = min(d.conLai, xu.xuHienTai)
+                let ten = d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : "khách"
+                let caption = soXu < d.conLai
+                    ? "Trả \(Self.soXu(soXu)) Xu · còn \(Self.soXu(d.conLai - soXu))đ thu sau"
+                    : "Trả bằng Xu · \(Self.soXu(soXu)) Xu (ví \(Self.soXu(xu.xuHienTai)))"
+                ActionButtonView(icon: AppIcon.viXu, code: nil, caption: caption, color: .warningColor, compact: true) {
+                    pendingAction = .xu(soXu: soXu, ten: ten)
+                }
+            }
+
             // Hàng 2 = Gửi Bill/Gửi link/Sửa đơn/Del, hàng 3 = Đổi phân loại/Đổi phương thức/Xoá thanh
             // toán/Nhận đơn (giữ nguyên).
             LazyVGrid(columns: fourColumns, spacing: 6) {
@@ -661,7 +681,7 @@ struct HoaDonDetailView: View {
     }
 
     /// "12.500" — cùng định dạng số tiền nhưng không kèm "đ".
-    private static func soXu(_ v: Double) -> String {
+    static func soXu(_ v: Double) -> String {
         String(HoaDonFormatting.money(v).dropLast())
     }
 
@@ -696,6 +716,8 @@ struct HoaDonDetailView: View {
             await run { await APIClient.shared.doiPhanLoaiHoaDon(hoaDonId: hoaDonId) }
         case .ship(let name):
             await run { await APIClient.shared.ganShipper(hoaDonId: hoaDonId, nguoiShip: name) }
+        case .xu:
+            await run { await APIClient.shared.thuXu(hoaDonId: hoaDonId) }
         }
     }
 

@@ -1262,6 +1262,13 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    /// Trả bằng Xu ví khách (chủ quán 01/12/2026) — server tự lấy khách của đơn và trừ min(còn lại, số dư Xu);
+    /// Xu thiếu thì phần còn lại thu tiền mặt/CK như thường.
+    func thuXu(hoaDonId: String) async -> ActionResult {
+        let req = makeRequest("/api/HoaDon/\(hoaDonId)/xu", method: "PUT", body: Data("{}".utf8))
+        return await executeAction(req)
+    }
+
     func ghiNo(hoaDonId: String) async -> ActionResult {
         let req = makeRequest("/api/HoaDon/\(hoaDonId)/f12", method: "PUT", body: jsonBody(IdOnlyRequest(id: hoaDonId)))
         return await executeAction(req)
