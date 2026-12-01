@@ -61,6 +61,7 @@ struct TinhLuongView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Button { doiThang(-1) } label: { Image(systemName: "chevron.left") }
+                    .disabled(!coTheLui)
                 Spacer()
                 Text(tieuDeThang).font(.subheadline.weight(.semibold))
                 Spacer()
@@ -141,7 +142,16 @@ struct TinhLuongView: View {
             .font(.caption2).foregroundColor(.textMuted)
     }
 
+    /// Server chỉ giữ tiền ứng tháng này + tháng trước (PhienKhachDonDepService.MocGiu) — lùi nữa là thiếu tiền ứng,
+    /// ra số sai, nên không cho xem (chủ quán 02/12/2026).
+    private var coTheLui: Bool {
+        let cal = Calendar.current
+        guard let moc = cal.date(byAdding: .month, value: -1, to: Date()) else { return false }
+        return cal.compare(currentDate, to: moc, toGranularity: .month) == .orderedDescending
+    }
+
     private func doiThang(_ buoc: Int) {
+        if buoc < 0 && !coTheLui { return }
         guard let d = Calendar.current.date(byAdding: .month, value: buoc, to: currentDate) else { return }
         currentDate = d
         Task { await load() }
