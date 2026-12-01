@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Quản trị danh mục sản phẩm (Menu > Sản phẩm) — thêm/sửa/xoá + đẩy/đồng bộ store, thay cho phải
 /// mở Desktop (SanPhamWindow) mỗi khi cần chỉnh sửa. GET/POST/PUT/DELETE /api/SanPham +
-/// /api/AppOrder/{sync-store-status,push-san-pham,rename-san-pham,store-visibility,push-topping,push-size-xl},
+/// /api/AppOrder/{sync-store-status,push-san-pham,dong-bo-mon,store-visibility,push-topping,push-size-xl},
 /// bố cục list + sheet sửa giống VoucherListView.
 struct SanPhamListView: View {
     // 09/11/2026: mở lại màn hiện ngay danh sách lần trước (BoNhoTam), load() vẫn tải lại rồi thay vào.
@@ -315,7 +315,7 @@ private struct SanPhamEditSheet: View {
                             Text(storeStatus).font(.caption).foregroundColor(.textMuted)
                         }
                         storeActionButton("Đẩy lên store", icon: "icloud.and.arrow.up") { await pushToStore() }
-                        storeActionButton("Đổi tên trên store", icon: "pencil") { await renameOnStore() }
+                        storeActionButton("Đồng bộ tên, giá, hình ảnh lên store", icon: "arrow.triangle.2.circlepath") { await dongBoLenStore() }
                         storeActionButton("Ngừng bán trên store", icon: "storefront", destructive: true) { await toggleStoreVisibility(ngungBan: true) }
                         storeActionButton("Bán lại trên store", icon: "storefront.fill") { await toggleStoreVisibility(ngungBan: false) }
                         storeActionButton("Đẩy topping lên store", icon: "plus.circle") { await pushToppingToStore() }
@@ -492,7 +492,8 @@ private struct SanPhamEditSheet: View {
         storeActionMessage = result.message ?? (result.success ? "Xong." : "Thất bại.")
         // Nạp lại danh sách để badge Store ở màn ngoài cập nhật theo trạng thái mới (existing?.storeStatus
         // trong sheet này giữ nguyên vì được chụp lúc mở sheet, không tự đổi theo).
-        if result.success { onSaved() }
+        // Lỗi 1 phần (vd ảnh) thì phần tên/giá có thể đã đổi → vẫn nạp lại.
+        onSaved()
     }
 
     private func pushToStore() async {
@@ -509,9 +510,25 @@ private struct SanPhamEditSheet: View {
         await runStoreAction { await APIClient.shared.pushSanPhamToStore(req) }
     }
 
-    private func renameOnStore() async {
+    /// Store lấy dữ liệu ĐÃ LƯU — đang sửa dở tên/giá mà bấm thì store vẫn nhận số cũ, nên bắt Lưu trước.
+    private var coTenGiaChuaLuu: Bool {
+        guard let existing else { return true }
+        if ten.trimmingCharacters(in: .whitespaces) != existing.ten.trimmingCharacters(in: .whitespaces) { return true }
+        let cu = Dictionary(existing.bienThe.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        if bienThe.count != existing.bienThe.count { return true }
+        return bienThe.contains { row in
+            guard let b = cu[row.serverId] else { return true }
+            return b.giaBan != row.giaBan || b.tenBienThe != row.tenBienThe
+        }
+    }
+
+    private func dongBoLenStore() async {
         guard let existing else { return }
-        await runStoreAction { await APIClient.shared.renameSanPhamOnStore(id: existing.id) }
+        guard !coTenGiaChuaLuu else {
+            storeActionMessage = "Tên hoặc giá đang sửa chưa lưu. Bấm Lưu trước, rồi mở lại món để đồng bộ."
+            return
+        }
+        await runStoreAction { await APIClient.shared.dongBoMonLenStore(id: existing.id) }
     }
 
     private func toggleStoreVisibility(ngungBan: Bool) async {

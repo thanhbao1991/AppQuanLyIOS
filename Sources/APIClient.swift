@@ -665,8 +665,9 @@ actor APIClient {
         return await executeAction(req)
     }
 
-    func renameSanPhamOnStore(id: String) async -> ActionResult {
-        let req = makeRequest("/api/AppOrder/rename-san-pham/\(id)", method: "POST", body: jsonBody([String: String]()))
+    /// Đồng bộ tên + giá (giá gốc, chênh size L/XL) + hình ảnh lên store. Theo dữ liệu ĐÃ LƯU ở backend.
+    func dongBoMonLenStore(id: String) async -> ActionResult {
+        let req = makeRequest("/api/AppOrder/dong-bo-mon/\(id)", method: "POST", body: jsonBody([String: String]()))
         return await executeAction(req)
     }
 
