@@ -239,7 +239,17 @@ struct HoaDonDetailView: View {
                     infoRow("Thành tiền", HoaDonFormatting.money(d.thanhTien))
                     congTacXu(d)
                     if d.daThu > 0 {
-                        infoRow("Đã thu", HoaDonFormatting.money(d.daThu))
+                        // Thu 1 phương thức: ghi rõ ngay trước số tiền (chủ quán 01/12/2026); nhiều phương thức thì tách dòng bên dưới.
+                        let cach = paymentBreakdown(d)
+                        HStack(spacing: 8) {
+                            Text("Đã thu").foregroundColor(.textMuted)
+                            Spacer()
+                            if cach.count == 1 {
+                                Text(cach[0].label).foregroundColor(.textMuted)
+                            }
+                            Text(HoaDonFormatting.money(d.daThu))
+                        }
+                        .font(.subheadline)
                     }
                     // Thu lẫn nhiều phương thức (vd CK + Xu) thì tách rõ từng khoản — chỉ hiện "Đã thu"
                     // gộp một dòng trước đây không biết được mỗi phương thức bao nhiêu tiền.
@@ -556,7 +566,7 @@ struct HoaDonDetailView: View {
         }
         return order.compactMap { id in
             guard let tong = totals[id], tong != 0 else { return nil }
-            let label = id == PaymentMethod.tienMatId ? "Tiền mặt" : (id == PaymentMethod.chuyenKhoanId ? "Chuyển khoản" : "Ví Xu")
+            let label = id == PaymentMethod.tienMatId ? "Tiền mặt" : (id == PaymentMethod.chuyenKhoanId ? "Chuyển khoản" : "Xu")
             return (label, tong)
         }
     }
