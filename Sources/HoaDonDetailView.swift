@@ -198,10 +198,7 @@ struct HoaDonDetailView: View {
                             thietBiAppView(thietBiApp.first, soMayKhac: thietBiApp.count - 1)
                         }
                     }
-                    if let gc = d.ghiChu, !gc.isEmpty {
-                        let (icon, text) = HoaDonFormatting.tachIconGhiChu(gc)
-                        iconRow(icon, text)
-                    }
+                    if let gc = HoaDonFormatting.ghiChuThat(d.ghiChu) { iconRow("note.text", gc) }
                     if let tk = d.tenTaiKhoan, !tk.isEmpty { iconRow("person", "Tạo bởi: \(tk)") }
                 }
 

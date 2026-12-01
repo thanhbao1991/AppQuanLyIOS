@@ -214,19 +214,24 @@ enum HoaDonFormatting {
         }
     }
 
-    /// Ghi chú đơn app khách mở đầu bằng emoji hình thức thanh toán (AppDatHangIOS CheckoutView /
-    /// Android CheckoutScreen: "🟡 Đã thanh toán bằng Xu", "💵 Thanh toán khi nhận hàng", "📱 Chuyển
-    /// khoản QR") — dữ liệu thật, app khách còn đọc lại nên không đổi ở nguồn; chỉ đổi sang SF Symbol
-    /// khi hiển thị. Emoji lạ khác ở đầu cũng bỏ, dùng icon ghi chú mặc định.
-    static func tachIconGhiChu(_ ghiChu: String) -> (icon: String, text: String) {
-        let map: [(String, String)] = [("💵", AppIcon.tienMat), ("📱", "qrcode"), ("🟡", AppIcon.viXu)]
-        for (emoji, icon) in map where ghiChu.hasPrefix(emoji) {
-            return (icon, ghiChu.dropFirst(emoji.count).trimmingCharacters(in: .whitespaces))
+    /// Hình thức thanh toán khách chọn ở app đặt hàng = TIỀN TỐ của ghi chú ("Thanh toán khi nhận hàng — ghi chú khách",
+    /// xem GhiChuThanhToanApp bên Backend; đơn cũ còn emoji đầu). Chủ quán 01/12/2026: Chi tiết hoá đơn không hiện tiền tố
+    /// này nữa, chỉ hiện ghi chú thật; nil = không còn gì để hiện. "Đã trả X Xu trên đơn Y" KHÔNG bỏ (báo đơn còn phải thu).
+    static func ghiChuThat(_ ghiChu: String?) -> String? {
+        guard var g = ghiChu?.precomposedStringWithCanonicalMapping.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        if let first = g.unicodeScalars.first, first.properties.isEmojiPresentation {
+            g = String(g.drop { $0.unicodeScalars.first?.properties.isEmojiPresentation == true || $0 == " " })
         }
-        if let first = ghiChu.unicodeScalars.first, first.properties.isEmojiPresentation {
-            return ("note.text", String(ghiChu.drop { $0.unicodeScalars.first?.properties.isEmojiPresentation == true || $0 == " " }))
+        for tienTo in ["Đã thanh toán bằng Xu", "Thanh toán khi nhận hàng", "Chuyển khoản QR"] {
+            guard let r = g.range(of: tienTo, options: [.anchored, .caseInsensitive]) else { continue }
+            let sau = g[r.upperBound...]
+            // Chỉ là tiền tố khi đứng một mình hoặc nối " — "; khách gõ liền câu thì giữ nguyên.
+            if sau.isEmpty { return nil }
+            if sau.hasPrefix(" — ") { g = String(sau.dropFirst(3)) }
+            break
         }
-        return ("note.text", ghiChu)
+        g = g.trimmingCharacters(in: .whitespacesAndNewlines)
+        return g.isEmpty ? nil : g
     }
 
     static func phanLoaiColor(_ phanLoai: String?) -> Color {

@@ -19,6 +19,19 @@ final class HoaDonFormattingTests: XCTestCase {
         XCTAssertEqual(HoaDonFormatting.moneyShort(999), "1k")
     }
 
+    // MARK: - ghiChuThat
+
+    func test_ghiChuThat_boHinhThucThanhToan_giuGhiChuKhach() {
+        XCTAssertNil(HoaDonFormatting.ghiChuThat("Thanh Toán Khi Nhận Hàng"))
+        XCTAssertNil(HoaDonFormatting.ghiChuThat("🟡 Đã thanh toán bằng Xu"))
+        XCTAssertNil(HoaDonFormatting.ghiChuThat("Chuyển Khoản QR"))
+        XCTAssertNil(HoaDonFormatting.ghiChuThat(nil))
+        XCTAssertEqual(HoaDonFormatting.ghiChuThat("Thanh Toán Khi Nhận Hàng — Ít Đá"), "Ít Đá")
+        XCTAssertEqual(HoaDonFormatting.ghiChuThat("💵 Thanh toán khi nhận hàng — ít đá"), "ít đá")
+        XCTAssertEqual(HoaDonFormatting.ghiChuThat("Đã Trả 35.000 Xu Trên Đơn 70.000đ"), "Đã Trả 35.000 Xu Trên Đơn 70.000đ")
+        XCTAssertEqual(HoaDonFormatting.ghiChuThat("Khách quen"), "Khách quen")
+    }
+
     // MARK: - time / congNoTime / minutesSince
 
     func test_time_parseDungDinhDangISOKhongMili() {
