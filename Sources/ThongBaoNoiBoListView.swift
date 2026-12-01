@@ -333,6 +333,7 @@ enum ThongBaoNoiBoFormatting {
         case "HoaDonNewApp": return "Đơn App"
         case "HoaDonNewMuaHo": return "Mua hộ"
         case "HoaDonNewAppDatHang": return "App Đenn"
+        case "NhanDon": return "Quầy đã nhận đơn"
         case "HoaDonEdit": return "Sửa đơn"
         case "HoaDonDel": return "Xoá đơn"
         case "DangGiaoHang": return "Đang giao"
@@ -363,6 +364,7 @@ enum ThongBaoNoiBoFormatting {
         case "HoaDonNewApp": return AppIcon.app
         case "HoaDonNewMuaHo": return AppIcon.muaHo
         case "HoaDonNewAppDatHang": return AppIcon.appDatHang
+        case "NhanDon": return "checkmark.circle.fill"
         case "HoaDonEdit": return AppIcon.sua
         case "HoaDonDel": return AppIcon.xoa
         case "DangGiaoHang": return "box.truck.fill"
@@ -389,6 +391,7 @@ enum ThongBaoNoiBoFormatting {
         case "HoaDonNewApp": return HoaDonFormatting.phanLoaiColor("App")
         case "HoaDonNewShip": return HoaDonFormatting.phanLoaiColor("Ship")
         case "HoaDonNewAppDatHang": return HoaDonFormatting.phanLoaiColor("AppDatHang")
+        case "NhanDon": return .successColor
         case "HoaDonEdit": return .warningColor
         case "HoaDonDel", "GhiNo": return .dangerColor
         case "ThanhToanTienMat": return .successColor
