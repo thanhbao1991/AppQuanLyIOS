@@ -4,7 +4,7 @@ import SwiftUI
 /// chi xăng/chi ứng của shipper trong 1 tháng (GET /api/ThongKe/luong-shipper-thang), phần tỉ lệ lợi
 /// nhuận và lương hiện tại là input tại chỗ để thử nhiều kịch bản.
 /// 2 shipper tính KHÁC công thức hẳn nhau (không phải cùng 1 công thức đổi tham số):
-///   - Khánh: doanhThuShip * tỉLệ - (lươngHiệnTại + chiXăng)  — Khánh ứng trước lương/tỉ lệ, đối
+///   - Khánh: doanhThuShip * tỉLệ - (lươngHiệnTại + chiỨng + chiXăng)  — Khánh ứng trước lương/tỉ lệ, đối
 ///     soát bằng doanh thu ship trừ lại phần đã ứng.
 ///   - Nhã:   lươngHiệnTại - (chiỨng + chiXăng)               — không liên quan doanh thu ship, không
 ///     có tỉ lệ lợi nhuận, chỉ trừ khoản đã ứng + xăng khỏi lương cố định.
@@ -49,7 +49,7 @@ struct TinhLuongView: View {
     private var ketQua: Double? {
         guard let luong else { return nil }
         if isNha { return luongHienTai - (luong.chiUng + luong.chiXang) }
-        return luong.doanhThuShip * tiLe - (luongHienTai + luong.chiXang)
+        return luong.doanhThuShip * tiLe - (luongHienTai + luong.chiUng + luong.chiXang)
     }
 
     private var tieuDeThang: String {
@@ -80,11 +80,10 @@ struct TinhLuongView: View {
                     Text("Chưa tải được số liệu tháng này — kéo xuống để thử lại.")
                         .font(.caption).foregroundColor(.dangerColor)
                 }
-                if isNha {
-                    AmountRow(label: "Ứng \(shipperTen)", value: luong?.chiUng ?? 0)
-                } else {
+                if !isNha {
                     AmountRow(label: "Đơn \(shipperTen) ship", value: luong?.doanhThuShip ?? 0)
                 }
+                AmountRow(label: "Ứng \(shipperTen)", value: luong?.chiUng ?? 0)
                 AmountRow(label: "Chi xăng \(shipperTen)", value: luong?.chiXang ?? 0)
                 Divider()
                 if moCaiDat {
@@ -138,7 +137,7 @@ struct TinhLuongView: View {
         }
         Text(isNha
              ? "Kết quả = Lương hiện tại − (Ứng \(shipperTen) + Chi xăng)"
-             : "Kết quả = Đơn ship × tỉ lệ − (Lương hiện tại + Chi xăng)")
+             : "Kết quả = Đơn ship × tỉ lệ − (Lương hiện tại + Ứng \(shipperTen) + Chi xăng)")
             .font(.caption2).foregroundColor(.textMuted)
     }
 
