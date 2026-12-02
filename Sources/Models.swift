@@ -784,6 +784,12 @@ struct GamificationConfigDto: Codable {
     // Hotline quán — app khách (AppDatHangIOS) hiện cho khách gọi khi cần huỷ đơn (2026-09-28, khách
     // không tự huỷ đơn được nữa, giống Long Châu: chỉ có thể liên hệ nhân viên).
     var hotlineQuan: String
+    // Mời bạn (02/12/2026) — optional: backend cũ chưa có thì nil, gửi lại bỏ qua (giữ nguyên ở server).
+    var moiBanBat: Bool? = nil
+    var moiBanXuNguoiMoi: Double? = nil
+    var moiBanXuNguoiDuocMoi: Double? = nil
+    var moiBanDonToiThieu: Double? = nil
+    var moiBanToiDaMoiThang: Int? = nil
 }
 
 // ---- Thống kê (port từ TraSuaApp.Desktop ThongKeTabControl — nguồn chính xác, KHÔNG dùng

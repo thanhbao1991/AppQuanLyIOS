@@ -120,6 +120,21 @@ private struct GamificationConfigForm: View {
                 Text("Điểm danh liên tiếp nhận Xu; bỏ 1 ngày tính lại từ đầu.")
             }
 
+            if config.moiBanBat != nil {
+                Section {
+                    Toggle("Bật chương trình", isOn: Binding(get: { config.moiBanBat ?? true }, set: { config.moiBanBat = $0 }))
+                    moneyRow("Xu người mời", value: Binding(get: { config.moiBanXuNguoiMoi ?? 0 }, set: { config.moiBanXuNguoiMoi = $0 }))
+                    moneyRow("Xu bạn mới", value: Binding(get: { config.moiBanXuNguoiDuocMoi ?? 0 }, set: { config.moiBanXuNguoiDuocMoi = $0 }))
+                    moneyRow("Đơn đầu tiên tối thiểu", value: Binding(get: { config.moiBanDonToiThieu ?? 0 }, set: { config.moiBanDonToiThieu = $0 }))
+                    Stepper("Tối đa \(config.moiBanToiDaMoiThang ?? 0) bạn / tháng",
+                            value: Binding(get: { config.moiBanToiDaMoiThang ?? 0 }, set: { config.moiBanToiDaMoiThang = $0 }), in: 0...100)
+                } header: {
+                    Label("Mời bạn", systemImage: "person.2")
+                } footer: {
+                    Text("Khách app nhập SĐT người mời khi đăng ký. Đơn đặt qua app đầu tiên trả đủ thì cả 2 nhận Xu. Người mời quá giới hạn tháng thì chỉ bạn mới nhận. Đơn tối thiểu 0 = đơn nào cũng tính.")
+                }
+            }
+
             Section {
                 ForEach($config.vongQuayPhanThuong) { $item in
                     VongQuayRowEditor(item: $item, phanTramText: phanTram(item, in: config.vongQuayPhanThuong))
