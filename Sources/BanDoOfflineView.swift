@@ -164,10 +164,20 @@ struct BanDoOfflineView: View {
             }
             if c.duongVeId != nil {
                 Button("Xoá đường đã vẽ này", role: .destructive) { Task { await m.xoaDuongVe(c) } }
+            } else {
+                Button("Không phải đường — xoá cả khúc", role: .destructive) { Task { await m.xoaCaKhuc(c) } }
             }
             Button("Đóng", role: .cancel) { m.boChon() }
         } message: { c in
             Text(moTa(c))
+        }
+        .confirmationDialog("Khúc đường đã xoá", isPresented: Binding(
+            get: { m.khucXoaChon != nil }, set: { if !$0 { m.khucXoaChon = nil } }),
+                            titleVisibility: .visible, presenting: m.khucXoaChon) { k in
+            Button("Khôi phục khúc này") { Task { await m.khoiPhucKhuc(k) } }
+            Button("Đóng", role: .cancel) { m.khucXoaChon = nil }
+        } message: { _ in
+            Text("Khôi phục sẽ hiện lại cả khúc như cũ (bỏ các phần đã tẩy bớt).")
         }
         .sheet(isPresented: $hienChonTen, onDismiss: { m.boChon() }) {
             ChonTenDuongSheet(ganNhat: m.chon?.tenGan ?? []) { id, ten in
@@ -225,6 +235,35 @@ struct BanDoOfflineView: View {
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .systemBackground)).shadow(radius: 4))
             .padding(.horizontal, 12)
+        } else if m.cheDoTay {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(m.soNetTay == 0
+                     ? "Dùng 1 ngón quét lên phần đường sai. Kéo bản đồ bằng 2 ngón."
+                     : "Đã tô \(m.soNetTay) nét — phần đỏ sẽ bị xoá.")
+                    .font(.footnote.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button { m.boNetTayCuoi() } label: { Image(systemName: "arrow.uturn.backward") }
+                        .buttonStyle(.bordered)
+                        .disabled(m.soNetTay == 0)
+                        .accessibilityLabel("Bỏ nét cuối")
+                    Spacer(minLength: 4)
+                    Button("Huỷ") { m.huyTay() }
+                        .buttonStyle(.bordered)
+                    Button {
+                        Task { await m.luuTay() }
+                    } label: {
+                        if m.dangLuuTay { ProgressView() } else { Text("Xoá phần đã tô") }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .disabled(m.soNetTay == 0 || m.dangLuuTay)
+                }
+            }
+            .tint(.brandPrimary)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .systemBackground)).shadow(radius: 4))
+            .padding(.horizontal, 12)
         } else if m.cheDoNhieuKhuc {
             HStack(spacing: 10) {
                 Text(m.soKhucChon == 0 ? "Chạm các khúc cùng 1 đường" : "Đã chọn \(m.soKhucChon) khúc")
@@ -246,12 +285,13 @@ struct BanDoOfflineView: View {
                 nutThaoTac("Khúc đang đứng", icon: "road.lanes") { m.timKhucTaiCho() }
                 nutThaoTac("Nhiều khúc", icon: "checklist") { m.vaoNhieuKhuc() }
                 nutThaoTac("Vẽ đường", icon: "scribble.variable") { m.vaoVe() }
+                nutThaoTac("Tẩy", icon: "eraser") { m.vaoTay() }
             }
             .padding(.horizontal, 12)
         }
     }
 
-    /// 4 nút 1 hàng: icon trên, chữ dưới (bản 3 nút chữ ngang bị cắt "Khúc đang đứ…").
+    /// 5 nút 1 hàng: icon trên, chữ dưới (bản 3 nút chữ ngang bị cắt "Khúc đang đứ…").
     private func nutThaoTac(_ ten: String, icon: String, _ hanhDong: @escaping () -> Void) -> some View {
         Button(action: hanhDong) {
             VStack(spacing: 3) {
@@ -420,6 +460,11 @@ struct GoiYHemChon {
     let diem: [CLLocationCoordinate2D]
 }
 
+/// Khúc đã xoá (nét đứt đỏ) vừa chạm.
+struct KhucXoaChon {
+    let id: String
+}
+
 /// Đoạn đường vừa chạm.
 struct DuongDangChon: Equatable {
     let wayId: Int64
@@ -487,6 +532,21 @@ final class BanDoOfflineModel: ObservableObject {
     @Published private(set) var tenVe: String?
     @Published var goiYChon: GoiYHemChon?
 
+    /// Tẩy đường sai (02/12/2026 — OSM vẽ cả lô đất trống thành đường): 1 ngón quét lên phần sai (2 ngón để kéo
+    /// bản đồ), phần đường trong BanKinhTayM quanh nét bị xoá khi bấm Lưu.
+    /// Đổi số này thì đổi cả độ rộng lớp "tay-net" trong style (= 2×bán kính tính theo mét/điểm ảnh ở vĩ độ quán).
+    static let banKinhTayM = 10.0
+    @Published var cheDoTay = false
+    @Published private(set) var soNetTay = 0
+    @Published var dangLuuTay = false
+    var netTay: [[CLLocationCoordinate2D]] = []
+    /// Khúc đã xoá (nét đứt đỏ) vừa chạm → khôi phục.
+    @Published var khucXoaChon: KhucXoaChon?
+    /// Mã khúc đã xoá — bỏ khỏi nền trước khi nạp vào bản đồ.
+    private(set) var wayXoa: Set<Int64> = []
+    /// Nền đã bỏ các khúc đã xoá (nil = chưa lọc, dùng `nen`).
+    private(set) var nenHienThi: Data?
+
     /// Khách gom theo toạ độ (khoá "lat,lng" 5 số lẻ ≈ 1m) — Coordinator dựng lại mỗi lần lọc đổi.
     var nhomKhach: [String: [MapCustomerDto]] = [:]
     @Published var nhomKhachChon: NhomKhachChon?
@@ -509,7 +569,7 @@ final class BanDoOfflineModel: ObservableObject {
     private(set) var diemNhieuKhuc: CLLocationCoordinate2D?
 
     var chuKy: String {
-        "\(hienDiaPhuong)|\(hienMuaVu)|\(hienDoiThu)|\(hienTenDuong)|\(hienDiaDanh)|\(anBanKinh)|\(banKinhKm)|\(phienBanDuLieu)|\(chon?.wayId ?? 0)|\(cheDoNhieuKhuc)|\(soKhucChon)|\(phienYeuCau)|\(cheDoVe)|\(soDiemVe)"
+        "\(hienDiaPhuong)|\(hienMuaVu)|\(hienDoiThu)|\(hienTenDuong)|\(hienDiaDanh)|\(anBanKinh)|\(banKinhKm)|\(phienBanDuLieu)|\(chon?.wayId ?? 0)|\(cheDoNhieuKhuc)|\(soKhucChon)|\(phienYeuCau)|\(cheDoVe)|\(soDiemVe)|\(cheDoTay)|\(soNetTay)"
     }
 
     private static let nenURL = URL(string: "https://api.denncoffee.com/ban-do/nen.geojson")!
@@ -527,6 +587,7 @@ final class BanDoOfflineModel: ObservableObject {
         // Hiện ngay bản đã lưu (offline/mở nhanh), rồi làm mới từ mạng.
         nen = Self.doc("nen.geojson")
         if let t = Self.doc("ten-duong.geojson") { datTenDuong(t) }
+        await locNen()
         if let d = Self.doc("khach.json"), let k = try? JSONDecoder().decode([MapCustomerDto].self, from: d) { khach = k }
         if let d = Self.doc("doi-thu.json"), let r = try? JSONDecoder().decode(MapDataResponse.self, from: d) { doiThu = r.competitors ?? [] }
         phienBanDuLieu += 1
@@ -549,6 +610,7 @@ final class BanDoOfflineModel: ObservableObject {
             doiThu = d.competitors ?? []
             if let e = try? JSONEncoder().encode(d) { Self.ghi(e, "doi-thu.json") }
         }
+        await locNen()
         dangDungBanLuu = loi && nen != nil
         dangTai = false
         if nen == nil { thongBao = "Chưa tải được bản đồ — cần mạng cho lần mở đầu tiên." }
@@ -593,6 +655,7 @@ final class BanDoOfflineModel: ObservableObject {
                     if let id = p["id"] as? String { ve[w] = id }
                     continue
                 }
+                if p["g"] as? String == "xoa" { continue }
                 guard let n = p["n"] as? String else { continue }
                 map[w] = (n, (p["g"] as? String) ?? "tu")
                 if let g = f["geometry"] as? [String: Any], let cs = g["coordinates"] as? [[Double]] {
@@ -601,6 +664,7 @@ final class BanDoOfflineModel: ObservableObject {
                 }
             }
             an = ((obj["an"] as? [NSNumber]) ?? []).map { $0.int64Value }
+            wayXoa = Set(((obj["xoa"] as? [NSNumber]) ?? []).map { $0.int64Value })
         }
         tenTheoWay = map
         wayAnTenOsm = an
@@ -655,6 +719,7 @@ final class BanDoOfflineModel: ObservableObject {
         chon = nil
         goiYChon = nil
         thoatNhieuKhuc()
+        huyTay()
         diemVe = g?.diem ?? []
         soDiemVe = diemVe.count
         tenVe = g?.ten
@@ -753,6 +818,7 @@ final class BanDoOfflineModel: ObservableObject {
 
     func vaoNhieuKhuc() {
         chon = nil
+        huyTay()
         khucChon = [:]
         soKhucChon = 0
         cheDoNhieuKhuc = true
@@ -849,8 +915,91 @@ final class BanDoOfflineModel: ObservableObject {
         if let t = await APIClient.shared.getBanDoTenDuongGeoJson() {
             datTenDuong(t)
             Self.ghi(t, "ten-duong.geojson")
+            await locNen()
             phienBanDuLieu += 1
         }
+    }
+
+    // MARK: Xoá / tẩy đường sai
+
+    /// Bỏ các khúc đã xoá khỏi nền (~5MB, parse ở luồng nền) — chỉ làm lại khi danh sách khúc xoá hoặc nền đổi.
+    private var nenDaLoc: (nen: Data, xoa: Set<Int64>)?
+    @MainActor
+    private func locNen() async {
+        guard let nen else { nenHienThi = nil; return }
+        let xoa = wayXoa
+        if xoa.isEmpty { nenHienThi = nil; nenDaLoc = nil; return }
+        if let d = nenDaLoc, d.xoa == xoa, d.nen == nen { return }
+        let loc = await Task.detached(priority: .userInitiated) { Self.boKhucXoa(nen, xoa) }.value
+        nenHienThi = loc
+        nenDaLoc = (nen, xoa)
+    }
+
+    private static func boKhucXoa(_ data: Data, _ xoa: Set<Int64>) -> Data? {
+        guard var obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let fs = obj["features"] as? [[String: Any]] else { return nil }
+        obj["features"] = fs.filter { f in
+            guard let w = ((f["properties"] as? [String: Any])?["w"] as? NSNumber)?.int64Value else { return true }
+            return !xoa.contains(w)
+        }
+        return try? JSONSerialization.data(withJSONObject: obj)
+    }
+
+    func vaoTay() {
+        chon = nil
+        goiYChon = nil
+        thoatNhieuKhuc()
+        huyVe()
+        netTay = []
+        soNetTay = 0
+        cheDoTay = true
+    }
+
+    func huyTay() {
+        netTay = []
+        soNetTay = 0
+        cheDoTay = false
+    }
+
+    func boNetTayCuoi() {
+        guard !netTay.isEmpty else { return }
+        netTay.removeLast()
+        soNetTay = netTay.count
+    }
+
+    /// Coordinator gọi khi nhấc ngón (nét ≥ 2 điểm mới tính).
+    func xongNetTay() { soNetTay = netTay.count }
+
+    @MainActor
+    func luuTay() async {
+        let net = netTay.filter { $0.count >= 2 }
+        guard !net.isEmpty, !dangLuuTay else { return }
+        dangLuuTay = true
+        let r = await APIClient.shared.tayDuongBanDo(TayDuongBanDoRequest(
+            net: net.map { $0.map { [$0.latitude, $0.longitude] } }, banKinhM: Self.banKinhTayM))
+        dangLuuTay = false
+        thongBao = r.message ?? (r.success ? "Đã xoá." : "Xoá thất bại.")
+        if r.success {
+            huyTay()
+            await taiLaiTen()
+        }
+    }
+
+    /// Cả khúc không phải đường thật (lô đất trống…).
+    @MainActor
+    func xoaCaKhuc(_ c: DuongDangChon) async {
+        chon = nil
+        let r = await APIClient.shared.tayDuongBanDo(TayDuongBanDoRequest(wayId: c.wayId))
+        thongBao = r.message ?? (r.success ? "Đã xoá khúc." : "Xoá thất bại.")
+        if r.success { await taiLaiTen() }
+    }
+
+    @MainActor
+    func khoiPhucKhuc(_ k: KhucXoaChon) async {
+        khucXoaChon = nil
+        let r = await APIClient.shared.khoiPhucKhucBanDo(id: k.id)
+        thongBao = r.message ?? (r.success ? "Đã khôi phục." : "Khôi phục thất bại.")
+        if r.success { await taiLaiTen() }
     }
 }
 
@@ -879,6 +1028,12 @@ private struct BanDoMapLibreView: UIViewRepresentable {
         let giu = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.nhanGiu(_:)))
         giu.minimumPressDuration = 0.5
         map.addGestureRecognizer(giu)
+        // Tẩy: 1 ngón quét = tô phần cần xoá (chỉ bật ở chế độ Tẩy; lúc đó bản đồ kéo bằng 2 ngón).
+        let tay = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.quetTay(_:)))
+        tay.maximumNumberOfTouches = 1
+        tay.isEnabled = false
+        map.addGestureRecognizer(tay)
+        context.coordinator.tayPan = tay
         map.showsUserLocation = true
         return map
     }
@@ -890,7 +1045,7 @@ private struct BanDoMapLibreView: UIViewRepresentable {
 
     /// Style viết sẵn ra file (nguồn để trống, nạp dữ liệu sau khi style load xong).
     static func styleURL() -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ban-do-style-v1.json")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ban-do-style-v2.json")
         try? styleJSON.data(using: .utf8)?.write(to: url, options: .atomic)
         return url
     }
@@ -900,8 +1055,48 @@ private struct BanDoMapLibreView: UIViewRepresentable {
         private var styleSanSang = false
         private var phienBanDaNap = -1
         private var locDaApDung = ""
+        weak var tayPan: UIPanGestureRecognizer?
+        private var diemTayCuoi: CGPoint?
 
         init(m: BanDoOfflineModel) { self.m = m }
+
+        /// Bật/tắt chế độ tẩy: cử chỉ quét 1 ngón ↔ kéo bản đồ cần 2 ngón.
+        private func datCheDoTay(_ map: MLNMapView) {
+            let bat = m.cheDoTay
+            tayPan?.isEnabled = bat
+            for g in map.gestureRecognizers ?? [] {
+                guard let p = g as? UIPanGestureRecognizer, p !== tayPan, !(p is UIScreenEdgePanGestureRecognizer) else { continue }
+                p.minimumNumberOfTouches = bat ? 2 : 1
+            }
+        }
+
+        private func veNetTay(_ style: MLNStyle) {
+            let shapes: [MLNShape & MLNFeature] = m.cheDoTay ? m.netTay.compactMap { net -> (MLNShape & MLNFeature)? in
+                var ds = net.count == 1 ? [net[0], net[0]] : net
+                guard !ds.isEmpty else { return nil }
+                return MLNPolylineFeature(coordinates: &ds, count: UInt(ds.count))
+            } : []
+            (style.source(withIdentifier: "tay") as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: shapes)
+        }
+
+        @objc func quetTay(_ g: UIPanGestureRecognizer) {
+            guard m.cheDoTay, let map = g.view as? MLNMapView, let style = map.style else { return }
+            let p = g.location(in: map)
+            switch g.state {
+            case .began:
+                m.netTay.append([map.convert(p, toCoordinateFrom: map)])
+                diemTayCuoi = p
+            case .changed:
+                if let c = diemTayCuoi, hypot(c.x - p.x, c.y - p.y) < 4 { return }
+                diemTayCuoi = p
+                if m.netTay.isEmpty { m.netTay.append([]) }
+                m.netTay[m.netTay.count - 1].append(map.convert(p, toCoordinateFrom: map))
+            default:
+                diemTayCuoi = nil
+                m.xongNetTay()
+            }
+            veNetTay(style)
+        }
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             // Biểu tượng địa danh: vòng màu + SF Symbol trắng, tên ảnh "dd-<loai>" (style dùng ["concat", "dd-", l]).
@@ -919,7 +1114,7 @@ private struct BanDoMapLibreView: UIViewRepresentable {
 
             if phienBanDaNap != m.phienBanDuLieu {
                 phienBanDaNap = m.phienBanDuLieu
-                datShape(style, "nen", m.nen)
+                datShape(style, "nen", m.nenHienThi ?? m.nen)
                 datShape(style, "ten", m.tenDuong)
                 // Tên OSM giờ do backend trả (g = "nhan-osm", đã bỏ khúc gán tay) — không lọc "an" ở đây nữa.
                 (style.source(withIdentifier: "quan") as? MLNShapeSource)?.shape = {
@@ -979,6 +1174,9 @@ private struct BanDoMapLibreView: UIViewRepresentable {
             for id in ["dd-osm", "dd-tay"] {
                 style.layer(withIdentifier: id)?.isVisible = m.hienDiaDanh
             }
+            style.layer(withIdentifier: "khuc-xoa")?.isVisible = m.hienTenDuong || m.cheDoTay
+            datCheDoTay(map)
+            veNetTay(style)
             if m.cheDoNhieuKhuc {
                 (style.source(withIdentifier: "chon") as? MLNShapeSource)?.shape =
                     MLNShapeCollection(shapes: Array(m.khucChon.values))
@@ -1058,7 +1256,7 @@ private struct BanDoMapLibreView: UIViewRepresentable {
         }
 
         @objc func nhanGiu(_ g: UILongPressGestureRecognizer) {
-            guard g.state == .began, let map = g.view as? MLNMapView, !m.cheDoNhieuKhuc, !m.cheDoVe else { return }
+            guard g.state == .began, let map = g.view as? MLNMapView, !m.cheDoNhieuKhuc, !m.cheDoVe, !m.cheDoTay else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             m.nhanGiuTai = NhanGiuTai(toaDo: map.convert(g.location(in: map), toCoordinateFrom: map))
         }
@@ -1080,6 +1278,14 @@ private struct BanDoMapLibreView: UIViewRepresentable {
                 return
             }
             let vung = CGRect(x: p.x - 14, y: p.y - 14, width: 28, height: 28)
+            // Chạm khúc đã xoá (nét đứt đỏ) → khôi phục. Đang tẩy thì chỉ nhận chạm này.
+            if !m.cheDoNhieuKhuc,
+               let kx = map.visibleFeatures(in: vung, styleLayerIdentifiers: ["khuc-xoa"]).first,
+               let id = kx.attribute(forKey: "id") as? String {
+                m.khucXoaChon = KhucXoaChon(id: id)
+                return
+            }
+            if m.cheDoTay { return }
             // Chạm địa danh gán tay → sửa/xoá (địa danh OSM thì không sửa được, bỏ qua).
             if !m.cheDoNhieuKhuc,
                let dd = map.visibleFeatures(in: vung, styleLayerIdentifiers: ["dd-tay"]).first,
@@ -1156,6 +1362,7 @@ private let styleJSON = #"""
     "ten": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}},
     "chon": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}},
     "venhap": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}},
+    "tay": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}},
     "khach": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}},
     "doithu": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}},
     "quan": {"type": "geojson", "data": {"type": "FeatureCollection", "features": []}}
@@ -1192,6 +1399,10 @@ private let styleJSON = #"""
     {"id": "duong-ve", "type": "line", "source": "ten", "filter": ["==", ["get", "g"], "ve"],
      "layout": {"line-cap": "round", "line-join": "round"},
      "paint": {"line-color": "#FFFFFF", "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 12, 0.8, 18, 13]}},
+    {"id": "khuc-xoa", "type": "line", "source": "ten", "minzoom": 13, "filter": ["==", ["get", "g"], "xoa"],
+     "layout": {"line-cap": "butt", "line-join": "round"},
+     "paint": {"line-color": "#E53935", "line-opacity": 0.55, "line-dasharray": [2, 2],
+               "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.2, 18, 3.5]}},
     {"id": "duong-mau", "type": "line", "source": "ten",
      "filter": ["all", ["has", "m"], ["in", ["get", "g"], ["literal", ["tay", "tu", "mau-osm"]]]],
      "layout": {"line-cap": "round", "line-join": "round"},
@@ -1210,6 +1421,10 @@ private let styleJSON = #"""
      "paint": {"line-color": "#1B6B5F", "line-width": 4, "line-dasharray": [2, 1]}},
     {"id": "ve-nhap-diem", "type": "circle", "source": "venhap", "filter": ["==", ["geometry-type"], "Point"],
      "paint": {"circle-color": "#1B6B5F", "circle-radius": 5, "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 2}},
+    {"id": "tay-net", "type": "line", "source": "tay",
+     "layout": {"line-cap": "round", "line-join": "round"},
+     "paint": {"line-color": "#E53935", "line-opacity": 0.4,
+               "line-width": ["interpolate", ["exponential", 2], ["zoom"], 10, 0.268, 20, 274.6]}},
     {"id": "duong-chon", "type": "line", "source": "chon",
      "layout": {"line-cap": "round", "line-join": "round"},
      "paint": {"line-color": "#E53935", "line-opacity": 0.55,

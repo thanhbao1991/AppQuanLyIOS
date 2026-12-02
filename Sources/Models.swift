@@ -651,6 +651,13 @@ struct LuuDuongVeBanDoRequest: Encodable {
     var ten: String? = nil
 }
 
+/// Tẩy đường sai (02/12/2026): net = các nét ngón tay quét [[lat, lng]…]; wayId (net rỗng) = xoá cả 1 khúc.
+struct TayDuongBanDoRequest: Encodable {
+    var net: [[[Double]]] = []
+    var banKinhM: Double = 0
+    var wayId: Int64? = nil
+}
+
 struct LuuDuongVeRequest: Encodable {
     var tenDuongId: String?
     var ten: String?

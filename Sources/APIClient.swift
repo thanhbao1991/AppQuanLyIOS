@@ -999,6 +999,16 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    func tayDuongBanDo(_ body: TayDuongBanDoRequest) async -> ActionResult {
+        let req = makeRequest("/api/Map/ban-do/tay", method: "POST", body: jsonBody(body))
+        return await executeAction(req)
+    }
+
+    func khoiPhucKhucBanDo(id: String) async -> ActionResult {
+        let req = makeRequest("/api/Map/ban-do/khuc-xoa/\(id)", method: "DELETE")
+        return await executeAction(req)
+    }
+
     func boGanTenDuongOsm(wayId: Int64) async -> ActionResult {
         let req = makeRequest("/api/Map/ban-do/gan-ten?wayId=\(wayId)&noiDai=true", method: "DELETE")
         return await executeAction(req)
