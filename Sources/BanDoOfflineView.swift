@@ -1045,7 +1045,7 @@ private struct BanDoMapLibreView: UIViewRepresentable {
 
     /// Style viết sẵn ra file (nguồn để trống, nạp dữ liệu sau khi style load xong).
     static func styleURL() -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ban-do-style-v2.json")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ban-do-style-v3.json")
         try? styleJSON.data(using: .utf8)?.write(to: url, options: .atomic)
         return url
     }
@@ -1278,11 +1278,15 @@ private struct BanDoMapLibreView: UIViewRepresentable {
                 return
             }
             let vung = CGRect(x: p.x - 14, y: p.y - 14, width: 28, height: 28)
-            // Chạm khúc đã xoá (nét đứt đỏ) → khôi phục. Đang tẩy thì chỉ nhận chạm này.
-            if !m.cheDoNhieuKhuc,
-               let kx = map.visibleFeatures(in: vung, styleLayerIdentifiers: ["khuc-xoa"]).first,
-               let id = kx.attribute(forKey: "id") as? String {
-                m.khucXoaChon = KhucXoaChon(id: id)
+            // Khúc đã xoá (nét đứt đỏ) dưới chỗ chạm → khôi phục. Hình lưu là CẢ khúc cũ nên nằm trùng phần còn lại
+            // sau khi tẩy → chỉ nhận khi chỗ chạm không có đường nào (02/12: chạm phần còn lại để đặt tên lại mở
+            // nhầm hộp khôi phục). Đang tẩy thì chỉ nhận chạm này.
+            let khucXoaId = m.cheDoNhieuKhuc ? nil
+                : map.visibleFeatures(in: vung, styleLayerIdentifiers: ["khuc-xoa"]).first?.attribute(forKey: "id") as? String
+            let coDuong = map.visibleFeatures(in: vung, styleLayerIdentifiers: Self.lopDuong)
+                .contains { $0.attribute(forKey: "w") != nil }
+            if let khucXoaId, m.cheDoTay || !coDuong {
+                m.khucXoaChon = KhucXoaChon(id: khucXoaId)
                 return
             }
             if m.cheDoTay { return }
@@ -1375,6 +1379,10 @@ private let styleJSON = #"""
      "paint": {"fill-color": "#AAD3DF"}},
     {"id": "song", "type": "line", "source": "nen", "filter": ["==", ["get", "k"], "waterway"],
      "paint": {"line-color": "#AAD3DF", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 17, 3]}},
+    {"id": "khuc-xoa", "type": "line", "source": "ten", "minzoom": 13, "filter": ["==", ["get", "g"], "xoa"],
+     "layout": {"line-cap": "butt", "line-join": "round"},
+     "paint": {"line-color": "#E53935", "line-opacity": 0.55, "line-dasharray": [2, 2],
+               "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.2, 18, 3.5]}},
     {"id": "duong-vien", "type": "line", "source": "nen",
      "filter": ["all", ["==", ["get", "k"], "road"], ["!", ["in", ["get", "c"], ["literal", ["track", "path", "footway", "steps", "cycleway", "bridleway"]]]]],
      "layout": {"line-cap": "round", "line-join": "round"},
@@ -1399,10 +1407,6 @@ private let styleJSON = #"""
     {"id": "duong-ve", "type": "line", "source": "ten", "filter": ["==", ["get", "g"], "ve"],
      "layout": {"line-cap": "round", "line-join": "round"},
      "paint": {"line-color": "#FFFFFF", "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 12, 0.8, 18, 13]}},
-    {"id": "khuc-xoa", "type": "line", "source": "ten", "minzoom": 13, "filter": ["==", ["get", "g"], "xoa"],
-     "layout": {"line-cap": "butt", "line-join": "round"},
-     "paint": {"line-color": "#E53935", "line-opacity": 0.55, "line-dasharray": [2, 2],
-               "line-width": ["interpolate", ["linear"], ["zoom"], 13, 1.2, 18, 3.5]}},
     {"id": "duong-mau", "type": "line", "source": "ten",
      "filter": ["all", ["has", "m"], ["in", ["get", "g"], ["literal", ["tay", "tu", "mau-osm"]]]],
      "layout": {"line-cap": "round", "line-join": "round"},
