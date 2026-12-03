@@ -255,12 +255,13 @@ actor APIClient {
         return env.data ?? []
     }
 
-    private struct TaoVideoThoaiBody: Encodable { let sanPhamId: String; let lyDoMuaId: String }
+    private struct TaoVideoThoaiBody: Encodable { let sanPhamId: String; let lyDoMuaId: String; let tinhHuong: String?; let caiCo: String? }
 
-    /// Server dựng video (~5–20 giây) rồi khoá cặp món + thoại.
-    func taoVideoThoai(sanPhamId: String, lyDoMuaId: String) async -> (data: VideoThoaiDaTaoDto?, loi: String?) {
+    /// Server (tạo giọng Vivibe nếu lời đã sửa / chưa có giọng) rồi dựng video (~10–30 giây), khoá cặp món + thoại.
+    /// tinhHuong/caiCo = lời chủ quán sửa (nil = giữ lời kho).
+    func taoVideoThoai(sanPhamId: String, lyDoMuaId: String, tinhHuong: String? = nil, caiCo: String? = nil) async -> (data: VideoThoaiDaTaoDto?, loi: String?) {
         var req = makeRequest("/api/video-thoai/tao", method: "POST",
-                              body: jsonBody(TaoVideoThoaiBody(sanPhamId: sanPhamId, lyDoMuaId: lyDoMuaId)))
+                              body: jsonBody(TaoVideoThoaiBody(sanPhamId: sanPhamId, lyDoMuaId: lyDoMuaId, tinhHuong: tinhHuong, caiCo: caiCo)))
         req.timeoutInterval = 180
         let (data, _) = await send(req)
         guard let data else { return (nil, "Không có phản hồi từ server.") }

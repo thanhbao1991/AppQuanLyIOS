@@ -20,6 +20,8 @@ struct VideoThoaiLoiDto: Decodable, Identifiable, Hashable {
     let diem: Int
     /// Câu về người thân/bạn bè/cảm xúc — server xếp lên đầu (chủ quán 03/12).
     let tinhCam: Bool?
+    /// Đã có giọng sẵn trên server (không sửa lời thì khỏi gọi Vivibe).
+    let coGiong: Bool?
     var id: String { lyDoMuaId }
 }
 
@@ -92,51 +94,68 @@ struct VideoThoaiMonView: View {
     let mon: VideoThoaiMonDto
     var daThayDoi: () -> Void = {}
 
+    private enum Loc: String, CaseIterable { case tatCa = "Tất cả", tinhCam = "Tình cảm", xam = "Xàm xàm", coGiong = "Có giọng" }
+
     @State private var thoai: [VideoThoaiLoiDto] = []
     @State private var daTao: [VideoThoaiDaTaoDto] = []
-    @State private var chon: String?
     @State private var dangTai = true
-    @State private var dangTao = false
     @State private var loi: String?
     @State private var xem: VideoThoaiDaTaoDto?
+    @State private var sua: VideoThoaiLoiDto?
+    @State private var tim = ""
+    @State private var loc: Loc = .tatCa
+
+    private var dsLoc: [VideoThoaiLoiDto] {
+        let q = tim.trimmingCharacters(in: .whitespaces).lowercased()
+        return thoai.filter { t in
+            switch loc {
+            case .tatCa: break
+            case .tinhCam: if t.tinhCam != true { return false }
+            case .xam: if t.nhomCo != "Xam" { return false }
+            case .coGiong: if t.coGiong != true { return false }
+            }
+            return q.isEmpty || (t.tinhHuong + " " + t.caiCo).lowercased().contains(q)
+        }
+    }
 
     var body: some View {
         List {
             Section {
+                Picker("Lọc", selection: $loc) {
+                    ForEach(Loc.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+
+            Section {
                 if dangTai && thoai.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
-                } else if thoai.isEmpty {
-                    Text("Món này đã dùng hết thoại có giọng. Nhắn Claude tạo thêm.").foregroundStyle(.secondary)
+                } else if dsLoc.isEmpty {
+                    Text(thoai.isEmpty ? "Kho đã hết thoại chưa dùng. Nhắn Claude viết thêm." : "Không có thoại khớp.")
+                        .foregroundStyle(.secondary)
                 }
-                ForEach(thoai) { t in
-                    Button {
-                        chon = (chon == t.lyDoMuaId) ? nil : t.lyDoMuaId
-                    } label: {
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: chon == t.lyDoMuaId ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(chon == t.lyDoMuaId ? Color.accentColor : .secondary)
-                                .font(.title3)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(t.tinhHuong).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                Text(t.caiCo).foregroundStyle(.primary)
-                                HStack(spacing: 4) {
-                                    if t.tinhCam == true {
-                                        Image(systemName: "heart.fill").foregroundStyle(.pink)
-                                    }
-                                    Text(tenNhom(t.nhomCo) + " · " + String(repeating: "★", count: max(0, min(5, t.diem))))
-                                        .foregroundStyle(.secondary)
-                                }
-                                .font(.caption)
+                ForEach(dsLoc) { t in
+                    Button { sua = t } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(t.tinhHuong).font(.body.weight(.medium)).foregroundStyle(.primary)
+                            Text(t.caiCo).foregroundStyle(.primary)
+                            HStack(spacing: 4) {
+                                if t.tinhCam == true { Image(systemName: "heart.fill").foregroundStyle(.pink) }
+                                if t.coGiong == true { Image(systemName: "waveform").foregroundStyle(.green) }
+                                Text(tenNhom(t.nhomCo) + " · " + String(repeating: "★", count: max(0, min(5, t.diem))))
+                                    .foregroundStyle(.secondary)
                             }
+                            .font(.caption)
                         }
                         .padding(.vertical, 2)
                     }
-                    .disabled(dangTao)
                 }
             } header: {
-                Text("Chọn thoại")
+                Text("Chọn thoại (\(dsLoc.count))")
             } footer: {
-                Text("Giọng đã tạo sẵn nên chưa sửa lời ở đây được — muốn đổi câu thì nhắn Claude tạo giọng mới.")
+                Text("Bấm vào thoại để sửa lời rồi tạo video. Sóng xanh = đã có giọng sẵn (không sửa thì tạo nhanh hơn, không tốn credit).")
             }
 
             if let loi {
@@ -160,22 +179,19 @@ struct VideoThoaiMonView: View {
                 }
             }
         }
+        .searchable(text: $tim, prompt: "Tìm thoại")
         .navigationTitle(mon.ten)
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
-            Button {
-                Task { await tao() }
-            } label: {
-                HStack(spacing: 8) {
-                    if dangTao { ProgressView().tint(.white) }
-                    Text(dangTao ? "Đang dựng video…" : "Tạo video").font(.headline)
+        .sheet(item: $sua) { t in
+            VideoThoaiSuaView(mon: mon, thoai: t) { v in
+                sua = nil
+                Task {
+                    await tai()
+                    daThayDoi()
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    xem = v
                 }
-                .frame(maxWidth: .infinity).padding(.vertical, 14)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(chon == nil || dangTao)
-            .padding(.horizontal).padding(.vertical, 8)
-            .background(Color(.systemGroupedBackground))
         }
         .sheet(item: $xem) { v in VideoThoaiXemView(video: v, tenMon: mon.ten) }
         .refreshable { await tai() }
@@ -185,7 +201,7 @@ struct VideoThoaiMonView: View {
     private func tenNhom(_ n: String) -> String {
         ["TuThuong": "Tự thưởng", "TinhTao": "Tỉnh táo", "NghiNgoi": "Nghỉ ngơi", "MoiNguoiKhac": "Mời người khác",
          "BanNenDatShip": "Bận nên đặt ship", "SucKhoe": "Sức khoẻ", "ThoiTiet": "Thời tiết", "GanKet": "Gắn kết",
-         "QuaTang": "Quà tặng", "ThoiQuen": "Thói quen"][n] ?? "Khác"
+         "QuaTang": "Quà tặng", "ThoiQuen": "Thói quen", "Xam": "Xàm xàm"][n] ?? "Khác"
     }
 
     private func ngay(_ s: String) -> String {
@@ -201,26 +217,92 @@ struct VideoThoaiMonView: View {
         async let a = APIClient.shared.getVideoThoaiLoi(sanPhamId: mon.sanPhamId)
         async let b = APIClient.shared.getVideoThoaiDaTao(sanPhamId: mon.sanPhamId)
         let (t, d) = await (a, b)
-        if let t { thoai = t; if let c = chon, !t.contains(where: { $0.lyDoMuaId == c }) { chon = nil } }
+        if let t { thoai = t }
         if let d { daTao = d }
         loi = (t == nil || d == nil) ? "Không tải được dữ liệu, kéo xuống để thử lại." : nil
         dangTai = false
     }
+}
+
+/// Sửa lời 1 thoại rồi tạo video (chủ quán 04/12: "để tôi có thể sửa thoại, và tạo video từ thoại đã sửa"). Không sửa +
+/// đã có giọng → server dùng giọng sẵn; sửa lời / chưa có giọng → server tạo giọng Quang Hùng qua Vivibe (tốn credit).
+struct VideoThoaiSuaView: View {
+    let mon: VideoThoaiMonDto
+    let thoai: VideoThoaiLoiDto
+    var xong: (VideoThoaiDaTaoDto) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var cau1 = ""
+    @State private var cau2 = ""
+    @State private var dangTao = false
+    @State private var loi: String?
+
+    private var daSua: Bool {
+        cau1.trimmingCharacters(in: .whitespacesAndNewlines) != thoai.tinhHuong
+            || cau2.trimmingCharacters(in: .whitespacesAndNewlines) != thoai.caiCo
+    }
+
+    /// Đếm tiếng (từ) — video <= ~10 giây ứng với <= ~17 tiếng (thoại xàm cho tới ~22).
+    private var soTieng: Int {
+        (cau1 + " " + cau2).replacingOccurrences(of: "…", with: " ").split(whereSeparator: { $0.isWhitespace }).count
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Câu 1 (tình huống)", text: $cau1, axis: .vertical).lineLimit(1...4)
+                    TextField("Câu 2 (câu chốt)", text: $cau2, axis: .vertical).lineLimit(1...4)
+                } header: {
+                    Text("Lời thoại")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(soTieng) tiếng" + (soTieng > 22 ? " — hơi dài, video có thể quá 10 giây" : ""))
+                            .foregroundStyle(soTieng > 22 ? .orange : .secondary)
+                        if daSua || thoai.coGiong != true {
+                            Text("Sẽ tạo giọng Quang Hùng mới (tốn credit Vivibe). Lời đã sửa được lưu lại vào kho.")
+                        } else {
+                            Text("Dùng giọng đã có sẵn.")
+                        }
+                    }
+                }
+                if let loi { Section { Text(loi).foregroundStyle(.red) } }
+                if daSua {
+                    Section {
+                        Button("Trả lại lời gốc") { cau1 = thoai.tinhHuong; cau2 = thoai.caiCo }
+                    }
+                }
+            }
+            .navigationTitle(mon.ten)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Huỷ") { dismiss() }.disabled(dangTao) } }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    Task { await tao() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if dangTao { ProgressView().tint(.white) }
+                        Text(dangTao ? "Đang tạo giọng & dựng video…" : "Tạo video").font(.headline)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(dangTao || cau1.trimmingCharacters(in: .whitespaces).isEmpty || cau2.trimmingCharacters(in: .whitespaces).isEmpty)
+                .padding(.horizontal).padding(.vertical, 8)
+                .background(Color(.systemGroupedBackground))
+            }
+            .interactiveDismissDisabled(dangTao)
+            .onAppear { cau1 = thoai.tinhHuong; cau2 = thoai.caiCo }
+        }
+    }
 
     private func tao() async {
-        guard let c = chon else { return }
         dangTao = true
         loi = nil
-        let r = await APIClient.shared.taoVideoThoai(sanPhamId: mon.sanPhamId, lyDoMuaId: c)
+        let a = cau1.trimmingCharacters(in: .whitespacesAndNewlines), b = cau2.trimmingCharacters(in: .whitespacesAndNewlines)
+        let r = await APIClient.shared.taoVideoThoai(sanPhamId: mon.sanPhamId, lyDoMuaId: thoai.lyDoMuaId,
+                                                    tinhHuong: daSua ? a : nil, caiCo: daSua ? b : nil)
         dangTao = false
-        if let v = r.data {
-            chon = nil
-            await tai()
-            daThayDoi()
-            xem = v
-        } else {
-            loi = r.loi
-        }
+        if let v = r.data { xong(v) } else { loi = r.loi }
     }
 }
 
