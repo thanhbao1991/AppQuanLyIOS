@@ -3,7 +3,8 @@ import SwiftUI
 /// Công cụ tính lương shipper (Trợ lý ảo > Chi Phí, trước 28/10/2026 ở Menu > Công cụ) — không lưu gì lên server, chỉ đọc doanh thu đơn ship/
 /// chi xăng/chi ứng của shipper trong 1 tháng (GET /api/ThongKe/luong-shipper-thang), phần tỉ lệ lợi
 /// nhuận và lương hiện tại là input tại chỗ để thử nhiều kịch bản.
-/// 2 shipper tính KHÁC công thức hẳn nhau (không phải cùng 1 công thức đổi tham số):
+/// Từ 03/12/2026 công thức theo TaiKhoans.KieuLuong ("TheoDoanhThu" = kiểu Khánh, "CoDinh" = kiểu Nhã), áp cho mọi
+/// nhân viên giao (thêm Hân). 2 kiểu tính KHÁC công thức hẳn nhau (không phải cùng 1 công thức đổi tham số):
 ///   - Khánh: doanhThuShip * tỉLệ - (lươngHiệnTại + chiỨng + chiXăng)  — Khánh ứng trước lương/tỉ lệ, đối
 ///     soát bằng doanh thu ship trừ lại phần đã ứng.
 ///   - Nhã:   lươngHiệnTại - (chiỨng + chiXăng)               — không liên quan doanh thu ship, không
@@ -15,7 +16,12 @@ import SwiftUI
 struct TinhLuongView: View {
     let shipperTen: String
 
-    private var isNha: Bool { shipperTen == "Nhã" }
+    /// Lương cố định (kiểu Nhã) hay theo doanh thu ship (kiểu Khánh) — lấy từ tài khoản (03/12/2026); server cũ chưa
+    /// trả kieuLuong thì đoán theo tên như trước.
+    private var isNha: Bool {
+        if let k = luong?.kieuLuong { return k == "CoDinh" }
+        return shipperTen == "Nhã"
+    }
 
     @State private var currentDate = Date()
     @State private var luong: LuongShipperDto?

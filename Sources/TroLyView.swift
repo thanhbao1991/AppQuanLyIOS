@@ -180,19 +180,21 @@ struct TroLyView: View {
         dangTai = true
         async let ds = APIClient.shared.getTroLyCauHoi()
         async let cbs = APIClient.shared.getCanhBao()
-        let (d, c) = await (ds, cbs)
+        async let nvs = APIClient.shared.getNhanVienGiao()
+        let (d, c, nv) = await (ds, cbs, nvs)
+        if let nv, !nv.isEmpty { luuNhanVienGiao(nv) }
         capNhatLuc = Date()
         if let c {
             canhBao = c
             CanhBaoBadge.shared.soViec = c.count
         }
         if xemDaXuLy { await taiDaXuLy() }
-        if !d.isEmpty { cauHoiGoc = d + Self.mucTrenMay; cauHoi = cauHoiGoc }
+        if !d.isEmpty { cauHoiGoc = d + mucTrenMay; cauHoi = cauHoiGoc }
         dangTai = false
         BoNhoTam.luu("troLy", TroLySnap(cauHoiGoc: cauHoiGoc, canhBao: canhBao, capNhatLuc: capNhatLuc))
         // Câu nào đang mở thì làm mới luôn; câu đã tải mà đang đóng thì bỏ để lần mở sau tải số mới.
         traLoi = traLoi.filter { moRa.contains($0.key) }
-        for ma in moRa where !Self.khongQuaChiTiet.contains(ma) { Task { await hoi(ma) } }
+        for ma in moRa where !khongQuaChiTiet.contains(ma) { Task { await hoi(ma) } }
         if daTaiSoDuAi { Task { await taiSoDuAi() } }
     }
 
@@ -338,10 +340,44 @@ struct TroLyView: View {
     private static let maGioVang = "man-gio-vang-khach"
     /// Bão hoà bung tại chỗ bản gọn (01/11/2026, user: xổ ra xem luôn, không mở màn mới).
     private static let maBaoHoa = "man-bao-hoa"
-    /// Tính lương cũng bung tại chỗ bản gọn (01/11/2026) — mã → tên shipper.
-    private static let maTinhLuong: [String: String] = ["man-luong-khanh": "Khánh", "man-luong-nha": "Nhã"]
+    /// Tính lương cũng bung tại chỗ bản gọn (01/11/2026) — mã → tên người giao. Từ 03/12/2026 sinh theo danh sách
+    /// tài khoản giao hàng có kiểu lương (nhanVienGiao), không viết cứng Khánh/Nhã — thêm nhân viên không phải sửa app.
+    /// Mã giữ dạng cũ "man-luong-khanh"/"man-luong-nha" (tên bỏ dấu).
+    private var maTinhLuong: [String: String] {
+        Dictionary(nhanVienGiao.filter { $0.kieuLuong != nil }.map { (Self.maLuong($0.ten), $0.ten) },
+                   uniquingKeysWith: { a, _ in a })
+    }
+
+    private static func maLuong(_ ten: String) -> String {
+        let khongDau = ten.replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "D")
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "vi_VN"))
+            .lowercased()
+        return "man-luong-" + khongDau.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: "-")
+    }
+
+    private static func iconCua(_ ma: String) -> String {
+        if ma.hasPrefix("man-luong-") { return "fuelpump" }
+        return icon[ma] ?? "text.bubble"
+    }
+
     /// Câu bung tại chỗ nhưng app tự tải, không gọi /chi-tiet.
-    private static let khongQuaChiTiet: Set<String> = Set([maLayHang, maGioVang, maBaoHoa]).union(maTinhLuong.keys)
+    private var khongQuaChiTiet: Set<String> { Set([Self.maLayHang, Self.maGioVang, Self.maBaoHoa]).union(maTinhLuong.keys) }
+
+    /// Danh sách người giao lần tải gần nhất (lưu trên máy để mở màn hiện ngay; mặc định = 2 người trước 03/12/2026).
+    @AppStorage("troLy.nhanVienGiao.v1") private var nhanVienGiaoJson: String = ""
+
+    private var nhanVienGiao: [NhanVienGiaoDto] {
+        if let d = nhanVienGiaoJson.data(using: .utf8),
+           let ds = try? JSONDecoder().decode([NhanVienGiaoDto].self, from: d), !ds.isEmpty { return ds }
+        return [
+            NhanVienGiaoDto(id: "khanh", ten: "Khánh", thuTu: 1, kieuLuong: "TheoDoanhThu", anhDaiDien: nil),
+            NhanVienGiaoDto(id: "nha", ten: "Nhã", thuTu: 2, kieuLuong: "CoDinh", anhDaiDien: nil),
+        ]
+    }
+
+    private func luuNhanVienGiao(_ ds: [NhanVienGiaoDto]) {
+        if let d = try? JSONEncoder().encode(ds), let s = String(data: d, encoding: .utf8) { nhanVienGiaoJson = s }
+    }
 
     private static let icon: [String: String] = [
         "can-nhap": "cart",
@@ -366,8 +402,6 @@ struct TroLyView: View {
         "man-gio-vang-khach": "clock",
         "man-bao-hoa": "chart.bar",
         "man-ban-do-khach": "map",
-        "man-luong-khanh": "fuelpump",
-        "man-luong-nha": "fuelpump",
         "so-du-ai": "cpu",
     ]
 
@@ -377,15 +411,18 @@ struct TroLyView: View {
     /// liên quan, kéo thả như câu hỏi; server không biết các mã này. Màn xem chạm là mở màn riêng, không bung tại chỗ
     /// (bản đồ, nhiều biểu đồ không vừa 1 dòng). Tên nhóm phải trùng nhóm server (TroLyService) — lệch thì thành card
     /// riêng. Số dư Zalo OTP vẫn ở Menu vì phải nhập tay số dư.
-    private static let mucTrenMay: [TroLyCauHoi] = [
-        TroLyCauHoi(ma: "man-gio-vang-khach", noiDung: "Giờ vắng khách", nhom: "Bán Hàng"),
-        TroLyCauHoi(ma: "man-bao-hoa", noiDung: "Phân tích bão hoà", nhom: "Bán Hàng"),
-        TroLyCauHoi(ma: "man-ban-do-khach", noiDung: "Bản đồ khách hàng", nhom: "Bán Hàng"),
-        // "Phiên bản app khách" bỏ màn riêng (29/10/2026) — bấm dòng Mới nhất/Bản cũ/Phải cập nhật trong "Máy mới cài App".
-        TroLyCauHoi(ma: "man-luong-khanh", noiDung: "Tính lương Khánh", nhom: "Chi Phí"),
-        TroLyCauHoi(ma: "man-luong-nha", noiDung: "Tính lương Nhã", nhom: "Chi Phí"),
-        TroLyCauHoi(ma: maSoDuAi, noiDung: "Số dư AI (OpenRouter)", nhom: "Chi Phí"),
-    ]
+    private var mucTrenMay: [TroLyCauHoi] {
+        [
+            TroLyCauHoi(ma: "man-gio-vang-khach", noiDung: "Giờ vắng khách", nhom: "Bán Hàng"),
+            TroLyCauHoi(ma: "man-bao-hoa", noiDung: "Phân tích bão hoà", nhom: "Bán Hàng"),
+            TroLyCauHoi(ma: "man-ban-do-khach", noiDung: "Bản đồ khách hàng", nhom: "Bán Hàng"),
+            // "Phiên bản app khách" bỏ màn riêng (29/10/2026) — bấm dòng Mới nhất/Bản cũ/Phải cập nhật trong "Máy mới cài App".
+        ]
+        // 1 thẻ "Tính lương <tên>" cho mỗi người giao có kiểu lương, theo thứ tự trên tài khoản.
+        + nhanVienGiao.filter { $0.kieuLuong != nil }.sorted { $0.thuTu < $1.thuTu }
+            .map { TroLyCauHoi(ma: Self.maLuong($0.ten), noiDung: "Tính lương \($0.ten)", nhom: "Chi Phí") }
+        + [TroLyCauHoi(ma: Self.maSoDuAi, noiDung: "Số dư AI (OpenRouter)", nhom: "Chi Phí")]
+    }
 
     @ViewBuilder private static func manXem(_ ma: String) -> some View {
         switch ma {
@@ -403,7 +440,7 @@ struct TroLyView: View {
                 _ = moRa.remove(ma)
             } else {
                 _ = moRa.insert(ma)
-                if traLoi[ma] == nil && !Self.khongQuaChiTiet.contains(ma) { Task { await hoi(ma) } }
+                if traLoi[ma] == nil && !khongQuaChiTiet.contains(ma) { Task { await hoi(ma) } }
             }
         }
     }
@@ -441,7 +478,7 @@ struct TroLyView: View {
 
     @ViewBuilder
     private func nhanCauHoi(_ c: TroLyCauHoi) -> some View {
-        Image(systemName: Self.icon[c.ma] ?? "text.bubble")
+        Image(systemName: Self.iconCua(c.ma))
             .font(.body.weight(.semibold))
             .foregroundColor(.brandPrimary)
             .frame(width: 24)
@@ -467,7 +504,7 @@ struct TroLyView: View {
             }
             .padding(.vertical, 4)
             .task { if !daTaiSoDuAi { await taiSoDuAi() } }
-        } else if !Self.khongQuaChiTiet.contains(c.ma), Self.mucTrenMay.contains(where: { $0.ma == c.ma }) {
+        } else if !khongQuaChiTiet.contains(c.ma), mucTrenMay.contains(where: { $0.ma == c.ma }) {
             NavigationLink { Self.manXem(c.ma) } label: {
                 HStack(spacing: 12) { nhanCauHoi(c) }
             }
@@ -485,7 +522,7 @@ struct TroLyView: View {
         VStack(alignment: .leading, spacing: 10) {
             Button { bamCauHoi(c.ma) } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: Self.icon[c.ma] ?? "text.bubble")
+                    Image(systemName: Self.iconCua(c.ma))
                         .font(.body.weight(.semibold))
                         .foregroundColor(.brandPrimary)
                         .frame(width: 24)
@@ -515,7 +552,7 @@ struct TroLyView: View {
                         GioVangKhachTomTat()
                     } else if c.ma == Self.maBaoHoa {
                         BaoHoaView(tomTat: true)
-                    } else if let shipper = Self.maTinhLuong[c.ma] {
+                    } else if let shipper = maTinhLuong[c.ma] {
                         TinhLuongView(shipperTen: shipper)
                     } else if let tl = traLoi[c.ma] {
                         TroLyTraLoiView(traLoi: tl, onSua: { suaTon = $0 })

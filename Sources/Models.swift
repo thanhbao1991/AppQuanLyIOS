@@ -889,6 +889,18 @@ struct LuongShipperDto: Decodable {
     let doanhThuShip: Double
     let chiXang: Double
     let chiUng: Double
+    /// "TheoDoanhThu" | "CoDinh" | nil (server cũ chưa có) — lấy từ tài khoản của người đó.
+    let kieuLuong: String?
+}
+
+/// Người giao hàng = tài khoản có DiGiao (GET /api/TaiKhoan/nhan-vien-giao, 03/12/2026). Có kieuLuong thì có thẻ
+/// "Tính lương <tên>" trong Trợ lý ảo — thêm nhân viên không phải sửa app.
+struct NhanVienGiaoDto: Codable, Hashable {
+    let id: String
+    let ten: String
+    let thuTu: Int
+    let kieuLuong: String?
+    let anhDaiDien: String?
 }
 
 struct ThongKeDonChuaThanhToanDto: Decodable {

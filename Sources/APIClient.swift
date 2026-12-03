@@ -1163,6 +1163,13 @@ actor APIClient {
         return env.data
     }
 
+    /// nil khi lỗi mạng/server cũ — giữ danh sách đang có, đừng xoá thẻ.
+    func getNhanVienGiao() async -> [NhanVienGiaoDto]? {
+        let (data, _) = await send(makeRequest("/api/TaiKhoan/nhan-vien-giao"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[NhanVienGiaoDto]>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
     func getLuongShipperThang(ten: String, thang: Int, nam: Int) async -> LuongShipperDto? {
         let tenEncoded = ten.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ten
         let req = makeRequest("/api/ThongKe/luong-shipper-thang?ten=\(tenEncoded)&thang=\(thang)&nam=\(nam)")
