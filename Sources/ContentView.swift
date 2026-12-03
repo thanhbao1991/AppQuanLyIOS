@@ -130,6 +130,8 @@ struct ContentView: View {
                 }
                 DesktopScreenStore.shared.start()
                 PushNotifications.requestAndRegister()
+                // Người giao (ảnh đại diện danh sách đơn + hộp chọn shipper) — 03/12/2026.
+                Task { await NhanVienGiaoStore.shared.taiLai() }
                 await TtsSoundSync.sync()
                 await ThongBaoBadge.shared.refresh()
                 // Danh bạ chạy ngầm, im lặng — chỉ ghi khi danh sách khách đổi (ContactSyncService.dongBoNgamNeuCan).

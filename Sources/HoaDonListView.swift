@@ -383,26 +383,53 @@ struct HoaDonListView: View {
     }
 }
 
-/// Avatar tròn khớp HoaDonTabControl.xaml bên Desktop (2 shipper cố định Khánh/Nhã có ảnh thật,
-/// tên khác dùng ảnh "ship" chung — Desktop chỉ có 2 DataTrigger này, chưa có shipper thứ 3 nào).
+/// Avatar tròn khớp Desktop (NhanVienGiaoCache): Khánh/Nhã có ảnh sẵn trong app; người giao khác (tài khoản DiGiao,
+/// vd Hân 03/12/2026) dùng link AnhDaiDien nếu có, không thì chữ cái đầu trên nền màu; tên lạ không thuộc danh sách
+/// người giao (vd shipper bên Store) giữ ảnh "ship" chung như trước.
 struct ShipperAvatarView: View {
     let name: String
     var size: CGFloat = 36
 
-    private var assetName: String {
+    private var assetName: String? {
         switch name {
         case "Khánh": return "shipper_khanh"
         case "Nhã": return "shipper_nha"
-        default: return "shipper_generic"
+        default: return nil
         }
     }
 
+    private static let mau: [Color] = [
+        Color(red: 0.91, green: 0.12, blue: 0.39), Color(red: 0.56, green: 0.14, blue: 0.67),
+        Color(red: 0.12, green: 0.53, blue: 0.90), Color(red: 0.0, green: 0.54, blue: 0.48),
+        Color(red: 0.96, green: 0.32, blue: 0.12), Color(red: 0.43, green: 0.30, blue: 0.25),
+    ]
+
     var body: some View {
-        Image(assetName)
-            .resizable()
-            .scaledToFill()
-            .frame(width: size, height: size)
-            .clipShape(Circle())
+        Group {
+            if let assetName {
+                Image(assetName).resizable().scaledToFill()
+            } else if let nv = NhanVienGiaoStore.shared.nguoi(name) {
+                if let s = nv.anhDaiDien, let url = URL(string: s) {
+                    AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { chuCai }
+                } else {
+                    chuCai
+                }
+            } else {
+                Image("shipper_generic").resizable().scaledToFill()
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+
+    private var chuCai: some View {
+        let idx = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff } % Self.mau.count
+        return ZStack {
+            Self.mau[idx]
+            Text(String(name.prefix(1)).uppercased())
+                .font(.system(size: size * 0.45, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+        }
     }
 }
 

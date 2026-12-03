@@ -180,9 +180,8 @@ struct TroLyView: View {
         dangTai = true
         async let ds = APIClient.shared.getTroLyCauHoi()
         async let cbs = APIClient.shared.getCanhBao()
-        async let nvs = APIClient.shared.getNhanVienGiao()
-        let (d, c, nv) = await (ds, cbs, nvs)
-        if let nv, !nv.isEmpty { luuNhanVienGiao(nv) }
+        await nhanVienGiaoStore.taiLai()
+        let (d, c) = await (ds, cbs)
         capNhatLuc = Date()
         if let c {
             canhBao = c
@@ -363,21 +362,9 @@ struct TroLyView: View {
     /// Câu bung tại chỗ nhưng app tự tải, không gọi /chi-tiet.
     private var khongQuaChiTiet: Set<String> { Set([Self.maLayHang, Self.maGioVang, Self.maBaoHoa]).union(maTinhLuong.keys) }
 
-    /// Danh sách người giao lần tải gần nhất (lưu trên máy để mở màn hiện ngay; mặc định = 2 người trước 03/12/2026).
-    @AppStorage("troLy.nhanVienGiao.v1") private var nhanVienGiaoJson: String = ""
-
-    private var nhanVienGiao: [NhanVienGiaoDto] {
-        if let d = nhanVienGiaoJson.data(using: .utf8),
-           let ds = try? JSONDecoder().decode([NhanVienGiaoDto].self, from: d), !ds.isEmpty { return ds }
-        return [
-            NhanVienGiaoDto(id: "khanh", ten: "Khánh", thuTu: 1, kieuLuong: "TheoDoanhThu", anhDaiDien: nil),
-            NhanVienGiaoDto(id: "nha", ten: "Nhã", thuTu: 2, kieuLuong: "CoDinh", anhDaiDien: nil),
-        ]
-    }
-
-    private func luuNhanVienGiao(_ ds: [NhanVienGiaoDto]) {
-        if let d = try? JSONEncoder().encode(ds), let s = String(data: d, encoding: .utf8) { nhanVienGiaoJson = s }
-    }
+    /// Danh sách người giao dùng chung (NhanVienGiaoStore — lưu bản gần nhất trên máy để mở màn hiện ngay).
+    @ObservedObject private var nhanVienGiaoStore = NhanVienGiaoStore.shared
+    private var nhanVienGiao: [NhanVienGiaoDto] { nhanVienGiaoStore.danhSach }
 
     private static let icon: [String: String] = [
         "can-nhap": "cart",

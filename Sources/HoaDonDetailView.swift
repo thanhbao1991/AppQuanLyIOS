@@ -13,6 +13,7 @@ struct HoaDonDetailView: View {
     @State private var busy = false
     @State private var errorText: String?
     @State private var showShipperPicker = false
+    @ObservedObject private var nhanVienGiao = NhanVienGiaoStore.shared
     @State private var pendingAction: PendingAction?
     @State private var copiedFeedback = false
     @State private var linkCopiedFeedback = false
@@ -579,29 +580,34 @@ struct HoaDonDetailView: View {
         return " (\(tenBienThe))"
     }
 
-    /// Chọn shipper bằng thẻ bấm (khớp ShipperDialog bên Desktop — 2 shipper cố định Khánh/Nhã,
-    /// KHÔNG cho gõ tay tên tuỳ ý) thay vì TextField tự do như trước.
+    /// Chọn shipper bằng thẻ bấm (khớp ShipperDialog bên Desktop, KHÔNG cho gõ tay tên tuỳ ý). Danh sách người giao
+    /// lấy từ tài khoản trên server (NhanVienGiaoStore, 03/12/2026 thêm Hân) — thêm nhân viên không phải sửa app.
     private var shipperPickerSheet: some View {
         NavigationStack {
             VStack(spacing: 16) {
                 Text("Chọn shipper").font(.headline)
-                HStack(spacing: 20) {
-                    ForEach(["Khánh", "Nhã"], id: \.self) { name in
-                        Button {
-                            showShipperPicker = false
-                            pendingAction = .ship(name)
-                        } label: {
-                            VStack(spacing: 8) {
-                                ShipperAvatarView(name: name, size: 68)
-                                Text(name).font(.subheadline.bold())
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 20) {
+                        ForEach(nhanVienGiao.danhSach, id: \.ten) { nv in
+                            Button {
+                                showShipperPicker = false
+                                pendingAction = .ship(nv.ten)
+                            } label: {
+                                VStack(spacing: 8) {
+                                    ShipperAvatarView(name: nv.ten, size: 68)
+                                    Text(nv.ten).font(.subheadline.bold())
+                                }
                             }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, 20)
+                    .frame(minWidth: UIScreen.main.bounds.width)
                 }
                 Spacer()
             }
             .padding(.top, 24)
+            .task { await nhanVienGiao.taiLai() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Huỷ") { showShipperPicker = false }
