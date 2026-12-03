@@ -50,6 +50,7 @@ targets:
         NSCameraUsageDescription: Chụp ảnh hoá đơn mua hàng để đọc tự động vào Chi tiêu, và chụp ảnh món cho menu.
         NSMicrophoneUsageDescription: Bộ đàm quầy — giữ nút hoặc nghe cuộc gọi để nói chuyện với máy quầy.
         NSPhotoLibraryUsageDescription: Chọn ảnh từ album Yêu thích để cập nhật ảnh món trong menu.
+        NSPhotoLibraryAddUsageDescription: Lưu Video Thoại vừa tạo vào Ảnh để đăng TikTok.
         CFBundleURLTypes:
           - CFBundleURLName: com.denncoffee.appquanly
             CFBundleURLSchemes:

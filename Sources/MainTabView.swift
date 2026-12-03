@@ -445,6 +445,12 @@ private struct MoreMenuView: View {
                 // dời sang Trợ lý ảo (28/10/2026) — Menu giữ việc sửa/cấu hình.
                 Section("Công cụ") {
                     NavigationLink {
+                        VideoThoaiView()
+                    } label: {
+                        MenuLabel("Video Thoại", "film")
+                    }
+
+                    NavigationLink {
                         TtsSoundsView()
                     } label: {
                         MenuLabel("Âm báo đã tải", "speaker.wave.2")

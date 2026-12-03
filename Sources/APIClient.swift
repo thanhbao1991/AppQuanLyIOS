@@ -234,6 +234,52 @@ actor APIClient {
         return env.isSuccess ? (env.data, nil) : (nil, env.message ?? "Chạy câu lệnh thất bại.")
     }
 
+    // ---- Video Thoại (Menu › Công cụ) — /api/video-thoai, xem VideoThoaiView ----
+    func getVideoThoaiMon() async -> (data: [VideoThoaiMonDto]?, loi: String?) {
+        let (data, _) = await send(makeRequest("/api/video-thoai/mon"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[VideoThoaiMonDto]>.self, from: data) else {
+            return (nil, "Không tải được danh sách món.")
+        }
+        return env.isSuccess ? (env.data ?? [], nil) : (nil, env.message ?? "Không tải được danh sách món.")
+    }
+
+    func getVideoThoaiLoi(sanPhamId: String) async -> [VideoThoaiLoiDto]? {
+        let (data, _) = await send(makeRequest("/api/video-thoai/mon/\(sanPhamId)/thoai"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[VideoThoaiLoiDto]>.self, from: data), env.isSuccess else { return nil }
+        return env.data ?? []
+    }
+
+    func getVideoThoaiDaTao(sanPhamId: String) async -> [VideoThoaiDaTaoDto]? {
+        let (data, _) = await send(makeRequest("/api/video-thoai/mon/\(sanPhamId)/da-tao"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[VideoThoaiDaTaoDto]>.self, from: data), env.isSuccess else { return nil }
+        return env.data ?? []
+    }
+
+    private struct TaoVideoThoaiBody: Encodable { let sanPhamId: String; let lyDoMuaId: String }
+
+    /// Server dựng video (~5–20 giây) rồi khoá cặp món + thoại.
+    func taoVideoThoai(sanPhamId: String, lyDoMuaId: String) async -> (data: VideoThoaiDaTaoDto?, loi: String?) {
+        var req = makeRequest("/api/video-thoai/tao", method: "POST",
+                              body: jsonBody(TaoVideoThoaiBody(sanPhamId: sanPhamId, lyDoMuaId: lyDoMuaId)))
+        req.timeoutInterval = 180
+        let (data, _) = await send(req)
+        guard let data else { return (nil, "Không có phản hồi từ server.") }
+        guard let env = try? JSONDecoder().decode(ApiEnvelope<VideoThoaiDaTaoDto>.self, from: data) else {
+            return (nil, "Không đọc được kết quả.")
+        }
+        return env.isSuccess ? (env.data, nil) : (nil, env.message ?? "Tạo video thất bại.")
+    }
+
+    /// Tải mp4 về thư mục tạm (cần token nên không dùng URL trần cho AVPlayer).
+    func taiVideoThoai(tenFile: String) async -> URL? {
+        var req = makeRequest("/api/video-thoai/video/\(tenFile)")
+        req.timeoutInterval = 120
+        let (data, resp) = await send(req)
+        guard let data, resp?.statusCode == 200, !data.isEmpty else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(tenFile)
+        do { try data.write(to: url, options: .atomic); return url } catch { return nil }
+    }
+
     struct ViTriNhaDto: Decodable { let lat: Double; let long: Double }
 
     /// Toạ độ nhà do máy chủ giữ (repo app công khai nên không ghi trong code) — nil nếu chưa cài.
