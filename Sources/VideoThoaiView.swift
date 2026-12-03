@@ -1,3 +1,4 @@
+import AVFoundation
 import AVKit
 import Photos
 import SwiftUI
@@ -265,13 +266,36 @@ struct VideoThoaiXemView: View {
             .task {
                 if let u = await APIClient.shared.taiVideoThoai(tenFile: video.tenFile) {
                     file = u
+                    batTiengKhiImLang()
                     player = AVPlayer(url: u)
                 } else {
                     loi = "Không tải được video."
                 }
             }
-            .onDisappear { player?.pause() }
+            .onDisappear {
+                player?.pause()
+                traLaiAmThanh()
+            }
         }
+    }
+
+    // Chủ quán 03/12: "xem trước không có tiếng, tải về mới có" — session mặc định (.soloAmbient) bị nút im lặng tắt tiếng.
+    // Màn xem video dùng .playback như app Ảnh, đóng màn thì trả lại cấu hình cũ (bộ đàm/âm báo đơn tự đặt session riêng).
+    @State private var amCu: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
+
+    private func batTiengKhiImLang() {
+        let s = AVAudioSession.sharedInstance()
+        if amCu == nil { amCu = (s.category, s.mode, s.categoryOptions) }
+        try? s.setCategory(.playback, mode: .moviePlayback)
+        try? s.setActive(true)
+    }
+
+    private func traLaiAmThanh() {
+        guard let (c, m, o) = amCu else { return }
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(c, mode: m, options: o)
+        try? s.setActive(false, options: .notifyOthersOnDeactivation)
+        amCu = nil
     }
 
     private func luuVaoAnh(_ url: URL) async {
