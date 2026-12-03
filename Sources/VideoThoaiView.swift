@@ -18,6 +18,8 @@ struct VideoThoaiLoiDto: Decodable, Identifiable, Hashable {
     let caiCo: String
     let nhomCo: String
     let diem: Int
+    /// Câu về người thân/bạn bè/cảm xúc — server xếp lên đầu (chủ quán 03/12).
+    let tinhCam: Bool?
     var id: String { lyDoMuaId }
 }
 
@@ -117,8 +119,14 @@ struct VideoThoaiMonView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(t.tinhHuong).font(.body.weight(.medium)).foregroundStyle(.primary)
                                 Text(t.caiCo).foregroundStyle(.primary)
-                                Text(tenNhom(t.nhomCo) + " · " + String(repeating: "★", count: max(0, min(5, t.diem))))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                HStack(spacing: 4) {
+                                    if t.tinhCam == true {
+                                        Image(systemName: "heart.fill").foregroundStyle(.pink)
+                                    }
+                                    Text(tenNhom(t.nhomCo) + " · " + String(repeating: "★", count: max(0, min(5, t.diem))))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .font(.caption)
                             }
                         }
                         .padding(.vertical, 2)
