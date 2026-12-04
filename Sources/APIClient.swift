@@ -841,8 +841,10 @@ actor APIClient {
     }
 
     /// Trợ lý ảo: câu trả lời có cấu trúc cho 1 câu hỏi bấm sẵn — nil nếu lỗi.
-    func getTroLyChiTiet(_ ma: String) async -> TroLyTraLoi? {
-        let req = makeRequest("/api/TroLy/chi-tiet/\(ma)")
+    /// thang/nam: xem tháng khác (chỉ "Thống kê tháng" dùng, nút ‹ ›); nil = tháng này.
+    func getTroLyChiTiet(_ ma: String, thang: Int? = nil, nam: Int? = nil) async -> TroLyTraLoi? {
+        let query = thang.flatMap { t in nam.map { "?thang=\(t)&nam=\($0)" } } ?? ""
+        let req = makeRequest("/api/TroLy/chi-tiet/\(ma)\(query)")
         let (data, _) = await send(req)
         guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<TroLyTraLoi>.self, from: data), env.isSuccess else { return nil }
         return env.data

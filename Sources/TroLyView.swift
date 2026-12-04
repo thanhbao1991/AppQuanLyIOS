@@ -360,7 +360,12 @@ struct TroLyView: View {
     }
 
     /// Câu bung tại chỗ nhưng app tự tải, không gọi /chi-tiet.
-    private var khongQuaChiTiet: Set<String> { Set([Self.maLayHang, Self.maGioVang, Self.maBaoHoa]).union(maTinhLuong.keys) }
+    private var khongQuaChiTiet: Set<String> {
+        Set([Self.maLayHang, Self.maGioVang, Self.maBaoHoa, Self.maThongKeThang]).union(maTinhLuong.keys)
+    }
+
+    /// "Thống kê tháng" tự tải theo tháng đang chọn (nút ‹ ›, TroLyTheoThangView) — 05/12/2026.
+    private static let maThongKeThang = "app-thong-ke-thang"
 
     /// Danh sách người giao dùng chung (NhanVienGiaoStore — lưu bản gần nhất trên máy để mở màn hiện ngay).
     @ObservedObject private var nhanVienGiaoStore = NhanVienGiaoStore.shared
@@ -542,6 +547,8 @@ struct TroLyView: View {
                         BaoHoaView(tomTat: true)
                     } else if let shipper = maTinhLuong[c.ma] {
                         TinhLuongView(shipperTen: shipper)
+                    } else if c.ma == Self.maThongKeThang {
+                        TroLyTheoThangView(ma: c.ma, lamMoiLuc: capNhatLuc, onSua: { suaTon = $0 })
                     } else if let tl = traLoi[c.ma] {
                         TroLyTraLoiView(traLoi: tl, onSua: { suaTon = $0 })
                     } else if !dangHoi.contains(c.ma) {
@@ -558,6 +565,78 @@ struct TroLyView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Câu trả lời theo tháng có nút ‹ Tháng 12/2026 › đổi tháng tại chỗ, giống Tính lương (chủ quán 05/12/2026: "Thống kê
+/// tháng" xem được từng tháng). Không cho sang tháng sau tháng này; lùi tới 1/2026 (trước đó chưa có app khách).
+struct TroLyTheoThangView: View {
+    let ma: String
+    /// Kéo xuống làm mới ở màn Trợ lý đổi giá trị này → tải lại tháng đang xem.
+    var lamMoiLuc: Date?
+    var onSua: ((TroLyTraLoi.Dong) -> Void)? = nil
+
+    @State private var thang = Date()
+    @State private var traLoi: TroLyTraLoi?
+    @State private var dangTai = false
+    @State private var daTai = false
+    @State private var luot = 0
+
+    private static let thangDau = DateComponents(calendar: .current, year: 2026, month: 1, day: 1).date ?? .distantPast
+
+    private var cal: Calendar { .current }
+    private var coTheLui: Bool { cal.compare(thang, to: Self.thangDau, toGranularity: .month) == .orderedDescending }
+    private var coTheToi: Bool { cal.compare(thang, to: Date(), toGranularity: .month) == .orderedAscending }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button { doiThang(-1) } label: { Image(systemName: "chevron.left") }
+                    .disabled(!coTheLui)
+                Spacer()
+                Text("Tháng \(cal.component(.month, from: thang))/\(cal.component(.year, from: thang))")
+                    .font(.subheadline.weight(.semibold))
+                if dangTai { ProgressView().controlSize(.small).padding(.leading, 6) }
+                Spacer()
+                Button { doiThang(1) } label: { Image(systemName: "chevron.right") }
+                    .disabled(!coTheToi)
+            }
+            .buttonStyle(.borderless)
+            .tint(.brandPrimary)
+
+            if let traLoi {
+                TroLyTraLoiView(traLoi: traLoi, onSua: onSua)
+                    .opacity(dangTai ? 0.5 : 1)
+            } else if !daTai {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                Text("Không tải được, kéo xuống để thử lại.").font(.subheadline).foregroundColor(.textMuted)
+            }
+        }
+        .task { if !daTai { await tai() } }
+        .onChange(of: lamMoiLuc) { _ in Task { await tai() } }
+    }
+
+    private func doiThang(_ buoc: Int) {
+        if buoc < 0 && !coTheLui || buoc > 0 && !coTheToi { return }
+        guard let d = cal.date(byAdding: .month, value: buoc, to: thang) else { return }
+        thang = d
+        Task { await tai() }
+    }
+
+    private func tai() async {
+        luot += 1
+        let l = luot
+        dangTai = true
+        let laThangNay = cal.isDate(thang, equalTo: Date(), toGranularity: .month)
+        let kq = await APIClient.shared.getTroLyChiTiet(ma, thang: laThangNay ? nil : cal.component(.month, from: thang),
+                                                        nam: laThangNay ? nil : cal.component(.year, from: thang))
+        guard l == luot else { return }   // đã bấm sang tháng khác — bỏ kết quả cũ
+        khongHieuUng {
+            traLoi = kq   // lỗi thì hiện "Không tải được", không để số tháng cũ dưới tiêu đề tháng mới
+            dangTai = false
+            daTai = true
+        }
     }
 }
 
