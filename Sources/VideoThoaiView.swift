@@ -32,6 +32,8 @@ struct VideoThoaiDaTaoDto: Decodable, Identifiable, Hashable {
     let ngayTao: String?
     let tenFile: String
     let giay: Double?
+    /// Mô tả + hashtag TikTok soạn sẵn ở server (nút "Đăng TikTok" chép vào bộ nhớ tạm).
+    let moTa: String?
     var id: String { tenFile }
 }
 
@@ -334,6 +336,16 @@ struct VideoThoaiXemView: View {
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
 
                 if let file {
+                    // Chủ quán 04/12 chọn "bán tự động": 1 nút lưu video vào Ảnh + chép mô tả + mở TikTok; nhạc gợi ý,
+                    // vị trí, Đăng chủ quán tự bấm (không bot/API đăng hộ — không muốn rủi ro khoá kênh).
+                    Button {
+                        Task { await dangTikTok(file) }
+                    } label: {
+                        Label("Đăng TikTok", systemImage: "music.note").font(.headline)
+                            .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.black)
                     HStack(spacing: 12) {
                         Button {
                             Task { await luuVaoAnh(file) }
@@ -344,10 +356,10 @@ struct VideoThoaiXemView: View {
                         ShareLink(item: file) {
                             Label("Chia sẻ", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                     }
                 }
-                if let thongBao { Text(thongBao).font(.footnote).foregroundStyle(.secondary) }
+                if let thongBao { Text(thongBao).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
             }
             .padding()
             .navigationTitle(tenMon)
@@ -388,19 +400,39 @@ struct VideoThoaiXemView: View {
         amCu = nil
     }
 
-    private func luuVaoAnh(_ url: URL) async {
+    @State private var daLuu = false
+
+    @discardableResult
+    private func luuVaoAnh(_ url: URL) async -> Bool {
+        if daLuu { thongBao = "Video đã có trong Ảnh."; return true }
         let quyen = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard quyen == .authorized || quyen == .limited else {
             thongBao = "Chưa cho phép lưu vào Ảnh (Cài đặt › app này › Ảnh)."
-            return
+            return false
         }
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
             }
+            daLuu = true
             thongBao = "Đã lưu vào Ảnh."
+            return true
         } catch {
             thongBao = "Lưu không được: \(error.localizedDescription)"
+            return false
         }
+    }
+
+    /// Lưu video vào Ảnh (1 lần) → chép mô tả + hashtag → mở app TikTok. Phần còn lại chủ quán tự bấm trong TikTok.
+    private func dangTikTok(_ url: URL) async {
+        guard await luuVaoAnh(url) else { return }
+        let moTa = video.moTa ?? (video.tinhHuong + " " + video.caiCo + "\n\n#denncoffee #krongpac #phuocankrongpac")
+        UIPasteboard.general.string = moTa
+        player?.pause()
+        thongBao = "Đã lưu video + chép mô tả. Trong TikTok: ＋ → chọn video mới nhất → nhạc gợi ý đầu (20%) → dán mô tả → vị trí Đenn Coffee → Đăng."
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        let tiktok = URL(string: "snssdk1233://")!
+        if await UIApplication.shared.open(tiktok) { return }
+        if let web = URL(string: "https://www.tiktok.com/") { await UIApplication.shared.open(web) }
     }
 }
