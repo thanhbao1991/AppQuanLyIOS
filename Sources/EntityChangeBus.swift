@@ -78,6 +78,9 @@ final class EntityChangeBus: ObservableObject {
     private var toastDismissTask: Task<Void, Never>?
 
     func post(_ entityName: String, _ action: String, _ id: String, voice: String = "") {
+        if ["sanpham", "nhomsanpham", "topping"].contains(entityName.lowercased()) {
+            Task { await APIClient.shared.xoaCacheSanPham() }
+        }
         lastEvent = EntityChangedEvent(entityName: entityName, action: action, id: id)
         notifyReceived(entityName: entityName, action: action, voice: voice)
     }

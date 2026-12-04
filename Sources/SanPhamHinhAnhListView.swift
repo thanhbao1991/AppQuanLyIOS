@@ -75,7 +75,7 @@ struct SanPhamHinhAnhListView: View {
     }
 
     private func load() async {
-        let fresh = await APIClient.shared.getSanPhamListOrNil()
+        let fresh = await APIClient.shared.getSanPhamListOrNil(taiMoi: true)
         if let fresh { sanPhams = fresh }
         loadFailed = fresh == nil
         loading = false

@@ -163,7 +163,7 @@ struct TimAnhGocView: View {
     private func setup() async {
         await matcher.prepare()
         guard let ids = await APIClient.shared.getSanPhamCanAnhGoc(),
-              let list = await APIClient.shared.getSanPhamListOrNil(includeNgungBan: true) else { loadError = true; return }
+              let list = await APIClient.shared.getSanPhamListOrNil(includeNgungBan: true, taiMoi: true) else { loadError = true; return }
         let set = Set(ids)
         items = list.filter { set.contains($0.id.lowercased()) }.sorted { $0.ten < $1.ten }
         if matcher.scanned > 0 { await timTatCa(lamLai: false) }

@@ -1,10 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// Poll nền LIÊN TỤC ngay từ lúc app mở (không đợi mở sheet) — để khi user bấm xem thì có hình
-/// ngay, khỏi chờ vài trăm ms đầu tiên. Start/stop theo `isLoggedIn`, y hệt SignalRClient (xem
-/// `ContentView.onChange(of: isLoggedIn)`). Đây là store dùng chung DUY NHẤT — `DesktopScreenView`
-/// chỉ đọc `@Published`, không tự poll riêng nữa.
+/// Poll CHỈ khi sheet "Xem màn hình" đang mở VÀ app đang mở (start/stop theo `isLoggedIn`/scenePhase ở
+/// ContentView, batDauXem/thoiXem theo sheet). Đây là store dùng chung DUY NHẤT — `DesktopScreenView`
+/// chỉ đọc `@Published`, không tự poll riêng. Ảnh lần xem trước được giữ lại để mở sheet có hình ngay.
 @MainActor
 final class DesktopScreenStore: ObservableObject {
     static let shared = DesktopScreenStore()
@@ -20,18 +19,34 @@ final class DesktopScreenStore: ObservableObject {
     @Published var isStale = false
 
     private var pollTask: Task<Void, Never>?
+    /// App đang mở (đã đăng nhập, ở foreground) — ContentView gọi start()/stop().
+    private var appHoatDong = false
+    /// Sheet "Xem màn hình" đang hiện. 05/12/2026: trước đây poll 2 lần/giây SUỐT lúc mở app dù không ai xem —
+    /// mỗi GET frame làm backend tưởng "có người xem" (DesktopScreenController, xem 10 giây) nên máy quầy đẩy ảnh
+    /// 2 lần/giây cả ngày. Giờ chỉ hỏi khi sheet đang mở; mở sheet thấy ảnh cũ ~1–2 giây rồi mới có ảnh tươi.
+    private var dangXem = false
 
-    func start() {
-        guard pollTask == nil else { return }
-        pollTask = Task { await pollLoop() }
+    func start() { appHoatDong = true; capNhatPoll() }
+    func stop() { appHoatDong = false; capNhatPoll() }
+    func batDauXem() {
+        dangXem = true
+        if image != nil { isStale = true }   // ảnh lần xem trước — báo "đang kết nối" tới khi có ảnh tươi
+        capNhatPoll()
     }
+    func thoiXem() { dangXem = false; capNhatPoll() }
 
-    func stop() {
-        pollTask?.cancel()
-        pollTask = nil
+    private func capNhatPoll() {
+        if appHoatDong && dangXem {
+            if pollTask == nil { pollTask = Task { await pollLoop() } }
+        } else {
+            pollTask?.cancel()
+            pollTask = nil
+        }
     }
 
     private let intervalNs: UInt64 = 500_000_000
+    /// Máy quầy tắt / chưa mở Desktop (404 hoặc ảnh cũ hơn 10 giây): hỏi thưa 3 giây/lần thay vì 2 lần/giây.
+    private let intervalThuaNs: UInt64 = 3_000_000_000
 
     /// Poll mỗi 500ms tới khi bị stop() — khớp Desktop up mỗi 500ms (xem `DesktopScreenUploader.cs`).
     /// Không tìm thấy khung (Desktop chưa mở app, chưa từng POST lần nào) hay lỗi mạng chỉ giữ
@@ -41,17 +56,23 @@ final class DesktopScreenStore: ObservableObject {
     /// mỗi request khiến khoảng cách thật giữa 2 lần fetch trôi dần lên >1s khi request nào đó chậm
     /// (mạng chờn), biểu hiện thành đồng hồ "Chờ" hiển thị nhảy 2 giây thay vì 1.
     private func pollLoop() async {
+        let moLuc = DispatchTime.now()
         while !Task.isCancelled {
             let start = DispatchTime.now()
+            var mayTat = true
             if let result = await APIClient.shared.getDesktopScreenFrame(label: targetLabel),
                let decoded = UIImage(data: result.data) {
                 image = decoded
                 isStale = result.ageMs > 2000
+                mayTat = result.ageMs > 10_000
             } else if image != nil {
                 isStale = true
             }
+            // 5 giây đầu luôn hỏi nhanh: máy quầy đang rảnh (1 ảnh/phút) cần ~2 giây mới chuyển sang đẩy nhanh.
+            let moChuaLau = DispatchTime.now().uptimeNanoseconds - moLuc.uptimeNanoseconds < 5_000_000_000
+            let nhip = mayTat && !moChuaLau ? intervalThuaNs : intervalNs
             let elapsedNs = DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds
-            let remainingNs = elapsedNs < intervalNs ? intervalNs - elapsedNs : 0
+            let remainingNs = elapsedNs < nhip ? nhip - elapsedNs : 0
             if remainingNs > 0 {
                 try? await Task.sleep(nanoseconds: remainingNs)
             }
@@ -61,7 +82,7 @@ final class DesktopScreenStore: ObservableObject {
 
 /// Xem cửa sổ app Desktop client (POS) đang chạy trên máy — chỉ mở từ icon cạnh nút "+" ở tab
 /// Hoá đơn (`HoaDonListView`, dạng sheet giống form thêm hoá đơn). Ảnh lấy thẳng từ
-/// `DesktopScreenStore.shared` (poll nền liên tục từ lúc app mở, xem trên) — mở sheet là có hình
+/// `DesktopScreenStore.shared` (chỉ poll khi sheet đang mở, xem trên) — mở sheet là có ảnh lần trước
 /// ngay, không phải chờ request đầu tiên.
 /// (2026-08-27: đổi hẳn từ SignalR push sang HTTP GET polling — Desktop tự POST ảnh HoaDonGrid lên
 /// Backend mỗi 500ms (xem `DesktopScreenUploader.cs`). Không còn khái niệm "kết nối"/connectionId gì
@@ -98,6 +119,8 @@ struct DesktopScreenView: View {
         }
         .presentationDetents([.height(contentHeight + navBarHeightEstimate)])
         .presentationDragIndicator(.visible)
+        .onAppear { store.batDauXem() }
+        .onDisappear { store.thoiXem() }
     }
 
     /// Khung đen chỉ cao vừa đúng theo tỉ lệ ảnh nhận được (Desktop chụp `HoaDonGrid` — thường lùn,

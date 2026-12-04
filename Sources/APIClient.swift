@@ -32,11 +32,31 @@ actor APIClient {
     // Gộp lại 1 Task refresh dùng chung: request đến sau thấy đang có refresh dở thì CHỜ kết quả đó
     // thay vì tự gọi network riêng.
     private var refreshTask: Task<String?, Never>?
+    private var lamMoiTruocLoiLuc: Date?
 
     private func send(_ req: URLRequest, allowRefresh: Bool = true) async -> (Data?, HTTPURLResponse?) {
+        var req = req
+        // Làm mới token TRƯỚC khi hết hạn (còn < 2 phút) thay vì chờ 401: token sống 60 phút, trước đây mỗi giờ
+        // 10–20 request dính 401 cùng lúc rồi mới refresh + gửi lại (05/12/2026, log nginx).
+        if allowRefresh, let used = req.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: ""),
+           let het = Self.hanToken(used), het.timeIntervalSinceNow < 120,
+           (lamMoiTruocLoiLuc.map { -$0.timeIntervalSinceNow > 30 } ?? true) {
+            if let moi = await refreshTokenCoalesced(previousToken: used) {
+                req.setValue("Bearer \(moi)", forHTTPHeaderField: "Authorization")
+            } else {
+                // Lỗi (mạng chập chờn…): token cũ vẫn còn hạn nên cứ gửi; 30 giây sau mới thử lại, hết hạn thật thì
+                // đường 401 bên dưới lo như cũ.
+                lamMoiTruocLoiLuc = Date()
+            }
+        }
+        // Chính app sửa món/nhóm (server không bắn SignalR lại cho người gửi) → bỏ thực đơn đang nhớ.
+        let p = req.url?.path.lowercased() ?? ""
+        let suaMon = req.httpMethod != "GET" && (p.hasPrefix("/api/sanpham") || p.hasPrefix("/api/nhomsanpham"))
+        if suaMon { xoaCacheSanPham() }
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let http = resp as? HTTPURLResponse
+            if suaMon { xoaCacheSanPham() }
             // Thanh "Không kết nối được máy chủ" (KetNoiMayChu) — 52x/502-504 = Cloudflare không tới được VPS.
             if let song = KetNoiMayChu.phanLoai(status: http?.statusCode, error: nil) {
                 song ? KetNoiMayChu.baoThanhCong() : KetNoiMayChu.baoThatBai()
@@ -59,6 +79,18 @@ actor APIClient {
             if KetNoiMayChu.phanLoai(status: nil, error: error) == false { KetNoiMayChu.baoThatBai() }
             return (nil, nil)
         }
+    }
+
+    /// Đọc `exp` trong JWT (không kiểm chữ ký — chỉ để biết lúc nào nên làm mới). nil = không đọc được.
+    static func hanToken(_ jwt: String) -> Date? {
+        let phan = jwt.split(separator: ".")
+        guard phan.count == 3 else { return nil }
+        var b64 = phan[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b64.count % 4 != 0 { b64 += "=" }
+        guard let data = Data(base64Encoded: b64),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let exp = (obj["exp"] as? NSNumber)?.doubleValue else { return nil }
+        return Date(timeIntervalSince1970: exp)
     }
 
     /// Double-check trước khi refresh: nếu token hiện tại đã khác token vừa dùng lúc 401 nghĩa là 1
@@ -1397,11 +1429,47 @@ actor APIClient {
     /// (khớp cách Desktop cache AppDataCache.SanPhams, không gọi search API theo từng phím gõ).
     /// includeNgungBan = true để giữ cả sản phẩm đã ngừng bán (màn Công thức cần tên của công thức cũ).
     /// nil = tải LỖI, khác với [] = thật sự trống.
-    func getSanPhamListOrNil(includeNgungBan: Bool = false) async -> [SanPhamDto]? {
+    /// 05/12/2026: nhớ sẵn thực đơn — trước đây mỗi lần mở chi tiết/sửa/tạo đơn tải lại 112KB (~250 lần/ngày).
+    /// Xoá khi SignalR báo SanPham/NhomSanPham đổi (EntityChangeBus), khi chính app sửa món, khi app quay lại
+    /// foreground (có thể đã lỡ tín hiệu lúc ở nền); quá 10 phút cũng tải lại cho chắc.
+    /// taiMoi = true: màn quản lý ảnh món (ảnh đổi ở server không bắn SignalR) — luôn tải bản mới.
+    func getSanPhamListOrNil(includeNgungBan: Bool = false, taiMoi: Bool = false) async -> [SanPhamDto]? {
+        if taiMoi { xoaCacheSanPham() }
+        let ds: [SanPhamDto]
+        if let c = sanPhamCache, -c.luc.timeIntervalSinceNow < 600 {
+            ds = c.ds
+        } else {
+            if sanPhamDangTai == nil {
+                sanPhamDangTai = Task { await self.taiSanPham() }
+            }
+            let t = sanPhamDangTai!
+            let kq = await t.value
+            if sanPhamDangTai == t { sanPhamDangTai = nil }
+            guard let kq else { return nil }
+            ds = kq
+        }
+        return ds.filter { includeNgungBan || !$0.ngungBan }
+    }
+
+    private var sanPhamCache: (ds: [SanPhamDto], luc: Date)?
+    private var sanPhamDangTai: Task<[SanPhamDto]?, Never>?
+    private var sanPhamDoi = 0
+
+    private func taiSanPham() async -> [SanPhamDto]? {
+        let doiLucBatDau = sanPhamDoi
         let req = makeRequest("/api/SanPham")
         let (data, _) = await send(req)
         guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[SanPhamDto]>.self, from: data), env.isSuccess else { return nil }
-        return (env.data ?? []).filter { includeNgungBan || !$0.ngungBan }
+        let ds = env.data ?? []
+        // Có tín hiệu "đổi" trong lúc đang tải thì không nhớ bản này (có thể đã cũ), lần sau tải lại.
+        if doiLucBatDau == sanPhamDoi { sanPhamCache = (ds, Date()) }
+        return ds
+    }
+
+    func xoaCacheSanPham() {
+        sanPhamDoi += 1
+        sanPhamCache = nil
+        sanPhamDangTai = nil
     }
 
     /// Ảnh menu đã làm nền nhưng chưa biết món (cổng tab Kê). nil = lỗi mạng.

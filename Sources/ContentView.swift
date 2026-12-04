@@ -93,6 +93,8 @@ struct ContentView: View {
                 DesktopScreenStore.shared.stop()
             } else if newPhase == .active {
                 Task { await dipLe.load() }
+                // Ở nền có thể lỡ tín hiệu "thực đơn đổi" (SignalR chết) → bỏ thực đơn đang nhớ.
+                Task { await APIClient.shared.xoaCacheSanPham() }
                 if backgroundTaskId != .invalid {
                     UIApplication.shared.endBackgroundTask(backgroundTaskId)
                     backgroundTaskId = .invalid

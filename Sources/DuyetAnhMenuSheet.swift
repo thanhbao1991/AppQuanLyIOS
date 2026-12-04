@@ -12,7 +12,7 @@ final class DuyetAnhMenuModel: ObservableObject {
     /// false = tải lỗi (cổng cho vào thẳng, không khoá nhân viên vì mạng).
     func load() async -> Bool {
         async let a = APIClient.shared.getAnhChoDuyetOrNil()
-        async let s = APIClient.shared.getSanPhamListOrNil()
+        async let s = APIClient.shared.getSanPhamListOrNil(taiMoi: true)
         let (anh, sp) = await (a, s)
         guard let anh, let sp else { return false }
         items = anh

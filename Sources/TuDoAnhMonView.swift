@@ -126,7 +126,7 @@ struct TuDoAnhMonView: View {
 
     // MARK: logic
     private func setup() async {
-        if let list = await APIClient.shared.getSanPhamListOrNil() { items = list }
+        if let list = await APIClient.shared.getSanPhamListOrNil(taiMoi: true) { items = list }
         await matcher.prepare()
         if matcher.scanned > 0 { await runMatch() }
     }
