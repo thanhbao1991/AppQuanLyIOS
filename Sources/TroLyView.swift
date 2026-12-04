@@ -373,6 +373,7 @@ struct TroLyView: View {
         "doanh-thu": "chart.line.uptrend.xyaxis",
         "ban-chay": "trophy",
         "ban-chay-30-ngay": "calendar",
+        "bat-don-ai": "checkmark.seal",
         "nap-xu": "banknote",
         "thong-ke-xu": "dollarsign.circle",
         "xu-khach-dang-giu": "wallet.pass",

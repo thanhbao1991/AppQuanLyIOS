@@ -460,6 +460,8 @@ actor APIClient {
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         if let token = Prefs.token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         req.httpBody = body
+        // Opus đọc + so khớp, lỗi tạm tự thử lại 1 lần (04/12/2026) — mặc định 60 giây không đủ.
+        req.timeoutInterval = 300
 
         let (data, _) = await send(req)
         guard let data else { return (nil, "Không có phản hồi từ server.") }
@@ -472,7 +474,8 @@ actor APIClient {
     /// "Bắt đơn từ tin nhắn" — text đã copy sẵn (clipboard) thay vì ảnh, cùng kết quả trả về với
     /// parseOrderImages().
     func parseOrderText(_ text: String) async -> (result: OrderFromImageResultDto?, message: String?) {
-        let req = makeRequest("/api/HoaDon/parse-order-text", method: "POST", body: jsonBody(["text": text]))
+        var req = makeRequest("/api/HoaDon/parse-order-text", method: "POST", body: jsonBody(["text": text]))
+        req.timeoutInterval = 300
         let (data, _) = await send(req)
         guard let data else { return (nil, "Không có phản hồi từ server.") }
         guard let env = try? JSONDecoder().decode(ApiEnvelope<OrderFromImageResultDto>.self, from: data) else {

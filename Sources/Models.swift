@@ -308,6 +308,17 @@ struct OrderFromImageLineDto: Decodable {
     let tenSanPham: String?
     let tenBienThe: String?
     let donGia: Double
+    /// Topping thêm (04/12/2026) — soLuong là tổng cả dòng. Backend cũ không có → nil.
+    let toppings: [OrderFromImageToppingDto]?
+    /// Khách nhờ quán chọn món ("1 sinh tố, chị chọn cho em").
+    let khachNhoChon: Bool?
+}
+
+struct OrderFromImageToppingDto: Decodable {
+    let toppingId: String
+    let ten: String
+    let gia: Double
+    let soLuong: Int
 }
 
 struct OrderFromImageResultDto: Decodable {
@@ -320,6 +331,42 @@ struct OrderFromImageResultDto: Decodable {
     /// Khớp qua alias tên khách ĐÃ HỌC trước (xem KhachHangController.LearnAlias) — khác nil khi tên
     /// hiển thị chat trùng 1 alias đã lưu, cho phép chọn thẳng KhachHang thay vì chỉ điền text.
     let khachHangId: String?
+}
+
+extension OrderFromImageResultDto {
+    /// Món đã khớp món thật → dòng nháp, kèm topping có giá (trước 04/12 topping chỉ nằm trong ghi chú → thu thiếu tiền).
+    var draftItems: [DraftChiTiet] {
+        items.compactMap { line in
+            guard let btId = line.sanPhamBienTheId else { return nil }
+            return DraftChiTiet(
+                sanPhamBienTheId: btId,
+                tenSanPham: line.tenSanPham ?? line.rawText,
+                tenBienThe: line.tenBienThe ?? "",
+                soLuong: line.soLuong,
+                donGia: line.donGia,
+                noteText: line.noteText ?? "",
+                toppings: (line.toppings ?? []).map {
+                    DraftTopping(toppingId: $0.toppingId, ten: $0.ten, gia: $0.gia, soLuong: $0.soLuong)
+                }
+            )
+        }
+    }
+
+    /// Món AI đọc được nhưng chưa có món thật (khách nhờ quán chọn / không ghép được) — form tạo đơn hiện ngay trong
+    /// danh sách món và hỏi lại trước khi lưu, để không sót món.
+    var chuaChon: [String] {
+        items.filter { $0.sanPhamBienTheId == nil }.map { line in
+            var s = "\(line.soLuong) \(line.rawText)"
+            if line.khachNhoChon == true { s += " — khách nhờ quán chọn" }
+            if let n = line.noteText, !n.isEmpty { s += " (\(n))" }
+            return s
+        }
+    }
+
+    /// Cảnh báo còn lại — bỏ các dòng món chưa chọn (đã hiện ở chuaChon).
+    var canhBaoKhac: [String] {
+        warnings.filter { !$0.hasPrefix("Khách nhờ quán chọn:") && !$0.hasPrefix("Chưa ghép được món:") }
+    }
 }
 
 struct ChiTieuHangNgayBulkItemRequest: Encodable {

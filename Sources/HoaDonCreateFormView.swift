@@ -32,6 +32,9 @@ struct HoaDonCreateFormView: View {
     var presetTenKhach: String? = nil
     var presetSdt: String? = nil
     var presetDiaChi: String? = nil
+    /// Món "Bắt đơn AI" đọc được nhưng chưa có món thật (khách nhờ quán chọn / không ghép được) — 04/12/2026 hiện
+    /// ngay trong danh sách món + hỏi lại trước khi tạo đơn, thay cho dòng cảnh báo nhỏ dễ bỏ sót.
+    var presetChuaChon: [String] = []
     let onCreated: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -59,6 +62,8 @@ struct HoaDonCreateFormView: View {
     @State private var khachInfo: KhachHangInfoDto?
     @State private var giaRiengBanner: String?
     @State private var presetWarningBanner: String?
+    @State private var chuaChon: [String] = []
+    @State private var hoiMonChuaChon = false
     /// Sau khi chọn khách, ẩn bớt 3 ô tên/SĐT/địa chỉ (thông tin đã có sẵn trong "selectedKhachInfo")
     /// — chỉ hiện lại khi bấm "Sửa" để chỉnh SĐT/địa chỉ riêng cho đơn này.
     @State private var showEditKhachHang = false
@@ -169,11 +174,17 @@ struct HoaDonCreateFormView: View {
                     Button("Đóng") { dismiss() }.disabled(saving)
                 }
             }
+            .alert("Còn món chưa chọn", isPresented: $hoiMonChuaChon) {
+                Button("Quay lại chọn", role: .cancel) {}
+                Button("Vẫn tạo đơn") { Task { await save() } }
+            } message: {
+                Text(chuaChon.joined(separator: "\n"))
+            }
             // safeAreaInset (không phải VStack + Button sibling) để hợp tác đúng với keyboard
             // avoidance — sibling VStack từng làm nút nhấp nháy mỗi lần gõ phím.
             .safeAreaInset(edge: .bottom) {
                 Button {
-                    Task { await save() }
+                    if chuaChon.isEmpty { Task { await save() } } else { hoiMonChuaChon = true }
                 } label: {
                     Text(saving ? "Đang tạo..." : (applyingPresets ? "Đang tải..." : "Tạo đơn"))
                         .fontWeight(.bold)
@@ -528,8 +539,25 @@ struct HoaDonCreateFormView: View {
                 }
             }
 
+            ForEach(Array(chuaChon.enumerated()), id: \.offset) { i, mon in
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundColor(.dangerColor)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Chưa chọn món: \(mon)").font(.subheadline.bold()).foregroundColor(.dangerColor)
+                        Text("Thêm món ở ô tìm bên dưới, xong bấm ✓").font(.caption).foregroundColor(.textMuted)
+                    }
+                    Spacer()
+                    Button { chuaChon.remove(at: i) } label: {
+                        Image(systemName: "checkmark.circle").font(.title3).foregroundColor(.brandPrimary)
+                    }
+                }
+                .padding(10)
+                .background(Color.dangerColor.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+
             if items.isEmpty {
-                Text("Chưa có món nào").foregroundColor(.textMuted).font(.subheadline)
+                if chuaChon.isEmpty { Text("Chưa có món nào").foregroundColor(.textMuted).font(.subheadline) }
             } else {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { Divider() }
@@ -716,6 +744,7 @@ struct HoaDonCreateFormView: View {
             items = presetItems
             recalcGiamGia()
         }
+        chuaChon = presetChuaChon
         if let presetGhiChu, !presetGhiChu.isEmpty {
             ghiChuDon = presetGhiChu
         }

@@ -289,7 +289,7 @@ struct HoaDonListView: View {
                         )
                     }
                 },
-                onPickFromImage: { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId in
+                onPickFromImage: { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
                     Task {
                         try? await Task.sleep(nanoseconds: 400_000_000)
                         creatingPending = PendingCreate(
@@ -300,7 +300,8 @@ struct HoaDonListView: View {
                             presetWarnings: warnings,
                             presetTenKhach: tenKhach,
                             presetSdt: sdt,
-                            presetDiaChi: diaChi
+                            presetDiaChi: diaChi,
+                            presetChuaChon: chuaChon
                         )
                     }
                 }
@@ -319,7 +320,8 @@ struct HoaDonListView: View {
                 presetKhachStore: pending.presetKhachStore,
                 presetTenKhach: pending.presetTenKhach,
                 presetSdt: pending.presetSdt,
-                presetDiaChi: pending.presetDiaChi
+                presetDiaChi: pending.presetDiaChi,
+                presetChuaChon: pending.presetChuaChon
             ) { newId in
                 Task {
                     await load()
@@ -594,6 +596,7 @@ private struct PendingCreate: Identifiable {
     var presetTenKhach: String? = nil
     var presetSdt: String? = nil
     var presetDiaChi: String? = nil
+    var presetChuaChon: [String] = []
     var id: String { phanLoai + (presetKhachHangId ?? "") + String(presetItems.count) }
 }
 
@@ -754,7 +757,7 @@ private struct AddHoaDonSheet: View {
     let onPickAppOrder: ([DraftChiTiet], String, [String], String?, String?, AppOrderKhachStore) -> Void
     /// (items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId) — xem ImageOrderPickerSheet.
     /// khachHangId khớp qua alias đã học (KhachHangController.LearnAlias) khi khác nil.
-    let onPickFromImage: ([DraftChiTiet], String, [String], String?, String?, String?, String?) -> Void
+    let onPickFromImage: ([DraftChiTiet], String, [String], String?, String?, String?, String?, [String]) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var showGoiSom = false
@@ -872,17 +875,17 @@ private struct AddHoaDonSheet: View {
             }
         }
         .sheet(isPresented: $showImageOrder) {
-            ImageOrderPickerSheet { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId in
+            ImageOrderPickerSheet { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
                 showImageOrder = false
                 dismiss()
-                onPickFromImage(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId)
+                onPickFromImage(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon)
             }
         }
         .sheet(isPresented: $showTextOrder) {
-            TextOrderPickerSheet { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId in
+            TextOrderPickerSheet { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
                 showTextOrder = false
                 dismiss()
-                onPickFromImage(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId)
+                onPickFromImage(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon)
             }
         }
         .presentationDetents([.medium, .large])
@@ -897,7 +900,7 @@ private struct AddHoaDonSheet: View {
 /// tạo/khớp KhachHang ở đây.
 private struct ImageOrderPickerSheet: View {
     /// (items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId)
-    let onPick: ([DraftChiTiet], String, [String], String?, String?, String?, String?) -> Void
+    let onPick: ([DraftChiTiet], String, [String], String?, String?, String?, String?, [String]) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -1030,27 +1033,17 @@ private struct ImageOrderPickerSheet: View {
             return
         }
 
-        // Chỉ món đã khớp SanPhamBienThe thật mới đưa vào draft — cùng convention "Bắt đơn App"
-        // (buildDraftItems): món không khớp giữ lại trong warnings, nhân viên tự thêm tay.
-        let draftItems = result.items.compactMap { line -> DraftChiTiet? in
-            guard let btId = line.sanPhamBienTheId else { return nil }
-            return DraftChiTiet(
-                sanPhamBienTheId: btId,
-                tenSanPham: line.tenSanPham ?? line.rawText,
-                tenBienThe: line.tenBienThe ?? "",
-                soLuong: line.soLuong,
-                donGia: line.donGia,
-                noteText: line.noteText ?? ""
-            )
-        }
-
-        if draftItems.isEmpty {
+        // Món đã khớp vào draft (kèm topping có giá); món chưa có món thật (khách nhờ chọn…) hiện riêng trong form
+        // tạo đơn để nhân viên chọn, không chỉ nằm ở dòng cảnh báo nhỏ (04/12/2026).
+        let draftItems = result.draftItems
+        if draftItems.isEmpty && result.chuaChon.isEmpty {
             loadError = "Không khớp được món nào với thực đơn — thử ảnh rõ hơn hoặc thêm tay."
             return
         }
 
         dismiss()
-        onPick(draftItems, result.ghiChu ?? "", result.warnings, result.tenKhach, result.soDienThoai, result.diaChi, result.khachHangId)
+        onPick(draftItems, result.ghiChu ?? "", result.canhBaoKhac, result.tenKhach, result.soDienThoai, result.diaChi,
+               result.khachHangId, result.chuaChon)
     }
 }
 
@@ -1060,7 +1053,7 @@ private struct ImageOrderPickerSheet: View {
 /// ImageOrderPickerSheet (bấm nút → xong).
 private struct TextOrderPickerSheet: View {
     /// (items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId)
-    let onPick: ([DraftChiTiet], String, [String], String?, String?, String?, String?) -> Void
+    let onPick: ([DraftChiTiet], String, [String], String?, String?, String?, String?, [String]) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var loading = false
@@ -1133,27 +1126,16 @@ private struct TextOrderPickerSheet: View {
             return
         }
 
-        // Cùng convention "Bắt đơn từ ảnh"/"Bắt đơn App": chỉ món đã khớp SanPhamBienThe thật mới
-        // đưa vào draft, món không khớp giữ lại trong warnings để nhân viên tự thêm tay.
-        let draftItems = result.items.compactMap { line -> DraftChiTiet? in
-            guard let btId = line.sanPhamBienTheId else { return nil }
-            return DraftChiTiet(
-                sanPhamBienTheId: btId,
-                tenSanPham: line.tenSanPham ?? line.rawText,
-                tenBienThe: line.tenBienThe ?? "",
-                soLuong: line.soLuong,
-                donGia: line.donGia,
-                noteText: line.noteText ?? ""
-            )
-        }
-
-        if draftItems.isEmpty {
+        // Cùng cách "Bắt đơn từ ảnh": món đã khớp vào draft (kèm topping), món chưa chọn hiện riêng trong form.
+        let draftItems = result.draftItems
+        if draftItems.isEmpty && result.chuaChon.isEmpty {
             loadError = "Không khớp được món nào với thực đơn — thử thêm tay."
             return
         }
 
         dismiss()
-        onPick(draftItems, result.ghiChu ?? "", result.warnings, result.tenKhach, result.soDienThoai, result.diaChi, result.khachHangId)
+        onPick(draftItems, result.ghiChu ?? "", result.canhBaoKhac, result.tenKhach, result.soDienThoai, result.diaChi,
+               result.khachHangId, result.chuaChon)
     }
 }
 
