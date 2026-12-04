@@ -1004,6 +1004,9 @@ private struct ImageOrderPickerSheet: View {
     }
 
     private func loadPicked(_ items: [PhotosPickerItem]) async {
+        // `pickerItems = []` bên dưới làm .onChange chạy lại với mảng rỗng — không chặn thì lần đó vẫn thấy
+        // `images` còn ảnh và gọi AI lần 2 cho cùng ảnh (05/12/2026: BatDonAiLogs mỗi ảnh 2 dòng, tốn gấp đôi).
+        guard !items.isEmpty else { return }
         for item in items {
             // Thư viện ảnh trả nguyên định dạng gốc (thường PNG cho screenshot) nhưng ta luôn khai
             // "image/jpeg" khi upload (APIClient.parseOrderImages) — Claude (khác gpt-5-nano) kiểm
@@ -1024,6 +1027,7 @@ private struct ImageOrderPickerSheet: View {
     }
 
     private func process() async {
+        guard !loading else { return }
         loading = true
         loadError = nil
         defer { loading = false }
