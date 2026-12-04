@@ -361,12 +361,12 @@ struct TroLyView: View {
 
     /// Câu bung tại chỗ nhưng app tự tải, không gọi /chi-tiet.
     private var khongQuaChiTiet: Set<String> {
-        Set([Self.maLayHang, Self.maGioVang, Self.maBaoHoa, Self.maThongKeThang, Self.maThongKeNgay]).union(maTinhLuong.keys)
+        Set([Self.maLayHang, Self.maGioVang, Self.maBaoHoa]).union(Self.maTheoKy).union(maTinhLuong.keys)
     }
 
-    /// "Thống kê tháng"/"Thống kê ngày" tự tải theo kỳ đang chọn (nút ‹ ›, TroLyTheoKyView) — 05/12/2026.
-    private static let maThongKeThang = "app-thong-ke-thang"
+    /// Câu tự tải theo ngày/tháng đang chọn (nút ‹ ›, TroLyTheoKyView) — 05/12/2026: chỉ hiện 1 kỳ, không chia đôi cột.
     private static let maThongKeNgay = "app-thong-ke-ngay"
+    private static let maTheoKy: Set<String> = [maThongKeNgay, "app-thong-ke-thang", "thong-ke-xu", "app-phan-tich"]
 
     /// Danh sách người giao dùng chung (NhanVienGiaoStore — lưu bản gần nhất trên máy để mở màn hiện ngay).
     @ObservedObject private var nhanVienGiaoStore = NhanVienGiaoStore.shared
@@ -548,7 +548,7 @@ struct TroLyView: View {
                         BaoHoaView(tomTat: true)
                     } else if let shipper = maTinhLuong[c.ma] {
                         TinhLuongView(shipperTen: shipper)
-                    } else if c.ma == Self.maThongKeThang || c.ma == Self.maThongKeNgay {
+                    } else if Self.maTheoKy.contains(c.ma) {
                         TroLyTheoKyView(ma: c.ma, theoNgay: c.ma == Self.maThongKeNgay, lamMoiLuc: capNhatLuc,
                                         onSua: { suaTon = $0 })
                     } else if let tl = traLoi[c.ma] {
