@@ -84,6 +84,9 @@ struct HoaDonListDto: Decodable, Identifiable {
     /// true = đơn khách đặt qua app: AppDatHang, hoặc Mua hộ shipper tự đặt — cùng quy tắc tính hạng
     /// bên Backend (HoaDonListDto.DatQuaApp). nil khi backend cũ chưa trả field này.
     var datQuaApp: Bool? = nil
+    /// Phần khách trả bằng Xu QUÁN TẶNG — đã trừ khỏi doanh thu thống kê (05/12/2026). Chỉ danh sách đơn của
+    /// card Doanh thu (doanh-thu-chi-tiet-thang) có, chỗ khác 0/nil.
+    var xuQuanTang: Double? = nil
 }
 
 struct ChiTietHoaDonToppingResponseDto: Decodable, Identifiable {
@@ -910,6 +913,15 @@ struct ThongKeThanhToanDto: Decodable {
     /// KHÔNG cộng vào tổng thẻ Thanh toán, không liên quan Kiểm tiền. Optional như trên.
     let tongNapXu: Double?
     let danhSachTienMat: [NamedAmountDto]
+    /// Trong tongViXu: phần Xu QUÁN TẶNG (05/12/2026, không tính doanh thu); còn lại là Xu khách nạp. nil = backend cũ.
+    var tongViXuThuong: Double? = nil
+}
+
+/// Card "Xu quán tặng" (05/12/2026) — GET /api/ThongKe/xu-quan-tang-{ngay,thang}: phần khách trả bằng Xu quán tặng của
+/// các đơn trong kỳ, đúng số đã trừ khỏi Doanh thu. Nhóm theo loại đơn như card Giảm giá.
+struct ThongKeXuQuanTangDto: Decodable {
+    let tong: Double
+    let nhom: [GiamGiaNhomDto]
 }
 
 struct ThanhToanChiTietItemDto: Decodable, Identifiable {

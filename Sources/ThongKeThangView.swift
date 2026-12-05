@@ -16,6 +16,7 @@ struct ThongKeThangView: View {
     @State private var chuaThanhToan: ThongKeDonChuaThanhToanDto?
     @State private var tongNo: TongNoDto?
     @State private var giamGia: ThongKeGiamGiaDto?
+    @State private var xuTang: ThongKeXuQuanTangDto?
     @State private var nhip: NhipDoanhThuDto?
     @State private var chiTieuMonthItems: [ChiTieuHangNgayDto] = []
     @State private var hasLoaded = false
@@ -67,7 +68,7 @@ struct ThongKeThangView: View {
                                         AmountRow(label: "Nạp Xu", value: napXu)
                                     }
                                     if let xu = thanhToan.tongViXu, xu > 0 {
-                                        AmountRow(label: "Xu (ví khách)", value: xu, color: .secondary)
+                                        AmountRow(label: "Xu (ví khách)", sub: thanhToan.xuViPhu, value: xu, color: .secondary)
                                             .contentShape(Rectangle())
                                             .onTapGesture { selectedThanhToanTen = "Xu (ví khách)" }
                                     }
@@ -136,6 +137,11 @@ struct ThongKeThangView: View {
                                             .onTapGesture { selectedGiamGiaCategory = GiamGiaCategorySelection(label: nhom.ten, items: nhom.danhSach) }
                                     }
                                 }
+                            }
+                            if let xuTang {
+                                XuQuanTangCard(xuTang: xuTang, isExpanded: expandedCards.contains(.xuTang)) {
+                                    toggle(.xuTang)
+                                } onChon: { selectedGiamGiaCategory = $0 }
                             }
                         }
                         .padding(12)
@@ -221,14 +227,14 @@ struct ThongKeThangView: View {
         // 09/11/2026: mở lại cùng tháng → hiện ngay số liệu lần trước (BoNhoTam), vẫn tải lại bên dưới.
         if key != loadedKey, let s: ThongKeThangSnap = BoNhoTam.lay("thongKeThang|\(key)") {
             chiTieu = s.chiTieu; thanhToan = s.thanhToan; doanhThu = s.doanhThu
-            chuaThanhToan = s.chuaThanhToan; tongNo = s.tongNo; giamGia = s.giamGia; nhip = s.nhip
+            chuaThanhToan = s.chuaThanhToan; tongNo = s.tongNo; giamGia = s.giamGia; nhip = s.nhip; xuTang = s.xuTang
             chiTieuMonthItems = s.chiTieuMonthItems
             loadedKey = key
             hasLoaded = true
         }
         if key != loadedKey {
             chiTieu = nil; thanhToan = nil; doanhThu = nil
-            chuaThanhToan = nil; tongNo = nil; giamGia = nil; nhip = nil
+            chuaThanhToan = nil; tongNo = nil; giamGia = nil; nhip = nil; xuTang = nil
             chiTieuMonthItems = []
             hasLoaded = false
         }
@@ -242,12 +248,15 @@ struct ThongKeThangView: View {
         async let i = APIClient.shared.getThongKeGiamGiaThang(thang: thang, nam: nam)
 
         async let j = APIClient.shared.getNhipDoanhThuThang(thang: thang, nam: nam)
+        async let k = APIClient.shared.getThongKeXuQuanTangThang(thang: thang, nam: nam)
 
         let r = await (a, c, d, f, g, h, i)
         let nhipMoi = await j
+        let xuTangMoi = await k
         guard generation == loadGeneration else { return }   // đã có lượt load mới hơn — bỏ kết quả cũ
 
         nhip = nhipMoi ?? nhip
+        xuTang = xuTangMoi ?? xuTang
 
         chiTieu = r.0 ?? chiTieu
         thanhToan = r.1 ?? thanhToan
@@ -260,7 +269,8 @@ struct ThongKeThangView: View {
         loadedKey = key
         hasLoaded = true
         BoNhoTam.luu("thongKeThang|\(key)", ThongKeThangSnap(chiTieu: chiTieu, thanhToan: thanhToan, doanhThu: doanhThu,
-            chuaThanhToan: chuaThanhToan, tongNo: tongNo, giamGia: giamGia, nhip: nhip, chiTieuMonthItems: chiTieuMonthItems))
+            chuaThanhToan: chuaThanhToan, tongNo: tongNo, giamGia: giamGia, nhip: nhip, xuTang: xuTang,
+            chiTieuMonthItems: chiTieuMonthItems))
     }
 }
 
@@ -273,6 +283,7 @@ private struct ThongKeThangSnap {
     let tongNo: TongNoDto?
     let giamGia: ThongKeGiamGiaDto?
     let nhip: NhipDoanhThuDto?
+    let xuTang: ThongKeXuQuanTangDto?
     let chiTieuMonthItems: [ChiTieuHangNgayDto]
 }
 
@@ -528,7 +539,9 @@ struct DoanhThuChiTietSheet: View {
     @State private var hasLoaded = false
     @State private var selectedHoaDonId: String?
 
-    private var total: Double { items.reduce(0) { $0 + $1.thanhTien } }
+    /// Doanh thu của đơn = giá đơn − phần khách trả bằng Xu quán tặng (05/12/2026) — cộng lại khớp số trên card Doanh thu.
+    private func doanhThu(_ item: HoaDonListDto) -> Double { item.thanhTien - (item.xuQuanTang ?? 0) }
+    private var total: Double { items.reduce(0) { $0 + doanhThu($1) } }
 
     var body: some View {
         NavigationStack {
@@ -549,12 +562,19 @@ struct DoanhThuChiTietSheet: View {
                                 selectedHoaDonId = item.id
                             } label: {
                                 HStack {
-                                    Text(item.tenKhachHangText?.isEmpty == false ? item.tenKhachHangText! : (item.tenBan.map { "Bàn \($0)" } ?? "Khách lẻ"))
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundColor(.primary)
-                                        .lineLimit(1)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.tenKhachHangText?.isEmpty == false ? item.tenKhachHangText! : (item.tenBan.map { "Bàn \($0)" } ?? "Khách lẻ"))
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundColor(.primary)
+                                            .lineLimit(1)
+                                        if let xu = item.xuQuanTang, xu > 0 {
+                                            Text(verbatim: "Giá đơn \(HoaDonFormatting.money(item.thanhTien)) · Xu tặng \(HoaDonFormatting.money(xu))")
+                                                .font(.caption)
+                                                .foregroundColor(.textMuted)
+                                        }
+                                    }
                                     Spacer()
-                                    Text(HoaDonFormatting.money(item.thanhTien))
+                                    Text(HoaDonFormatting.money(doanhThu(item)))
                                         .font(.subheadline.weight(.semibold))
                                         .monospacedDigit()
                                 }
@@ -666,5 +686,5 @@ struct GiamGiaChiTietSheet: View {
 }
 
 private enum ThongKeThangCard: Hashable {
-    case thanhToan, doanhThu, chiTieu, chuaThanhToan, tongNo, giamGia
+    case thanhToan, doanhThu, chiTieu, chuaThanhToan, tongNo, giamGia, xuTang
 }

@@ -1205,6 +1205,12 @@ actor APIClient {
     func getThongKeGiamGiaNgay(ngay: Int, thang: Int, nam: Int) async -> ThongKeGiamGiaDto? {
         await getThongKe("giam-gia-ngay", ngay: ngay, thang: thang, nam: nam)
     }
+    func getThongKeXuQuanTangThang(thang: Int, nam: Int) async -> ThongKeXuQuanTangDto? {
+        await getThongKeThang("xu-quan-tang-thang", thang: thang, nam: nam)
+    }
+    func getThongKeXuQuanTangNgay(ngay: Int, thang: Int, nam: Int) async -> ThongKeXuQuanTangDto? {
+        await getThongKe("xu-quan-tang-ngay", ngay: ngay, thang: thang, nam: nam)
+    }
 
     /// `ngay` != nil: backend chỉ trả đơn của đúng ngày đó (màn thống kê NGÀY). Backend cũ chưa có
     /// tham số này sẽ bỏ qua và trả cả tháng — caller vẫn lọc lại theo ngày phía client cho chắc.

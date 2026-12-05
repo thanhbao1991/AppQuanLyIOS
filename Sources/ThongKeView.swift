@@ -20,6 +20,7 @@ struct ThongKeView: View {
     @State private var chuaThanhToan: ThongKeDonChuaThanhToanDto?
     @State private var tongNo: TongNoDto?
     @State private var giamGia: ThongKeGiamGiaDto?
+    @State private var xuTang: ThongKeXuQuanTangDto?
     @State private var nhip: NhipDoanhThuDto?
     @State private var hasLoaded = false
     /// Có ít nhất 1 API lỗi ở lượt tải gần nhất — hiện banner "Thử lại" thay vì im lặng để thẻ biến mất.
@@ -106,7 +107,7 @@ struct ThongKeView: View {
                                         AmountRow(label: "Nạp Xu", value: napXu)
                                     }
                                     if let xu = thanhToan.tongViXu, xu > 0 {
-                                        AmountRow(label: "Xu (ví khách)", value: xu, color: .secondary)
+                                        AmountRow(label: "Xu (ví khách)", sub: thanhToan.xuViPhu, value: xu, color: .secondary)
                                             .contentShape(Rectangle())
                                             .onTapGesture { selectedThanhToanTen = "Xu (ví khách)" }
                                     }
@@ -218,6 +219,11 @@ struct ThongKeView: View {
                                     }
                                 }
                             }
+                            if let xuTang {
+                                XuQuanTangCard(xuTang: xuTang, isExpanded: expandedCards.contains(.xuTang)) {
+                                    toggle(.xuTang)
+                                } onChon: { selectedGiamGiaCategory = $0 }
+                            }
                         }
                         .padding(12)
                     }
@@ -287,13 +293,14 @@ struct ThongKeView: View {
         if key != loadedKey, let s: ThongKeSnap = BoNhoTam.lay("thongKe|\(key)") {
             chiTieu = s.chiTieu; congNo = s.congNo; thanhToan = s.thanhToan; doanhThu = s.doanhThu
             traNo = s.traNo; chuaThanhToan = s.chuaThanhToan; tongNo = s.tongNo; giamGia = s.giamGia; nhip = s.nhip
+            xuTang = s.xuTang
             chiTieuDayItems = s.chiTieuDayItems
             loadedKey = key
             hasLoaded = true
         }
         if key != loadedKey {
             chiTieu = nil; congNo = nil; thanhToan = nil; doanhThu = nil
-            traNo = nil; chuaThanhToan = nil; tongNo = nil; giamGia = nil; nhip = nil
+            traNo = nil; chuaThanhToan = nil; tongNo = nil; giamGia = nil; nhip = nil; xuTang = nil
             chiTieuDayItems = []
             hasLoaded = false
         }
@@ -308,12 +315,15 @@ struct ThongKeView: View {
         async let h = APIClient.shared.getChiTieuByDay(DateNavFormat.queryDate.string(from: currentDate))
         async let i = APIClient.shared.getThongKeGiamGiaNgay(ngay: ngay, thang: thang, nam: nam)
         async let j = APIClient.shared.getNhipDoanhThuNgay(ngay: ngay, thang: thang, nam: nam)
+        async let k = APIClient.shared.getThongKeXuQuanTangNgay(ngay: ngay, thang: thang, nam: nam)
 
         let r = await (a, b, c, d, e, f, g, h, i)
         let nhipMoi = await j
+        let xuTangMoi = await k
         guard generation == loadGeneration else { return }   // đã có lượt load mới hơn — bỏ kết quả cũ
 
         nhip = nhipMoi ?? nhip
+        xuTang = xuTangMoi ?? xuTang
 
         chiTieu = r.0 ?? chiTieu
         congNo = r.1 ?? congNo
@@ -329,7 +339,8 @@ struct ThongKeView: View {
         loadedKey = key
         hasLoaded = true
         BoNhoTam.luu("thongKe|\(key)", ThongKeSnap(chiTieu: chiTieu, congNo: congNo, thanhToan: thanhToan, doanhThu: doanhThu,
-            traNo: traNo, chuaThanhToan: chuaThanhToan, tongNo: tongNo, giamGia: giamGia, nhip: nhip, chiTieuDayItems: chiTieuDayItems))
+            traNo: traNo, chuaThanhToan: chuaThanhToan, tongNo: tongNo, giamGia: giamGia, nhip: nhip, xuTang: xuTang,
+            chiTieuDayItems: chiTieuDayItems))
     }
 }
 
@@ -344,6 +355,7 @@ private struct ThongKeSnap {
     let tongNo: TongNoDto?
     let giamGia: ThongKeGiamGiaDto?
     let nhip: NhipDoanhThuDto?
+    let xuTang: ThongKeXuQuanTangDto?
     let chiTieuDayItems: [ChiTieuHangNgayDto]
 }
 
@@ -357,7 +369,39 @@ private struct TraNoKhachSelection: Identifiable {
 }
 
 private enum ThongKeCard: Hashable {
-    case thanhToan, doanhThu, congNo, traNo, chiTieu, chuaThanhToan, tongNo, giamGia
+    case thanhToan, doanhThu, congNo, traNo, chiTieu, chuaThanhToan, tongNo, giamGia, xuTang
+}
+
+/// Card "Xu quán tặng" (05/12/2026, chủ quán: "đa số xu là do quán tặng nên doanh số đang cao hơn thực tế") — phần khách
+/// trả bằng Xu quán tặng, ĐÃ TRỪ khỏi Doanh thu. Đặt ngay dưới Giảm giá, cùng kiểu: mỗi loại đơn 1 dòng, bấm ra từng đơn.
+/// Dùng chung bản ngày và bản tháng.
+struct XuQuanTangCard: View {
+    let xuTang: ThongKeXuQuanTangDto
+    let isExpanded: Bool
+    let onToggle: () -> Void
+    let onChon: (GiamGiaCategorySelection) -> Void
+
+    var body: some View {
+        StatCard(icon: "gift", title: "Xu quán tặng", value: xuTang.tong, color: .thongKeXu, isExpanded: isExpanded, onToggle: onToggle) {
+            Text("Khách trả bằng Xu quán tặng — đã trừ khỏi Doanh thu")
+                .font(.caption)
+                .foregroundColor(.textMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(xuTang.nhom, id: \.ten) { nhom in
+                AmountRow(label: nhom.ten, value: nhom.tong)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onChon(GiamGiaCategorySelection(label: "Xu tặng · \(nhom.ten)", items: nhom.danhSach)) }
+            }
+        }
+    }
+}
+
+extension ThongKeThanhToanDto {
+    /// Dòng phụ dưới "Xu (ví khách)" (05/12/2026): Xu khách nạp vẫn là doanh thu, Xu quán tặng thì không. nil = backend cũ.
+    var xuViPhu: String? {
+        guard let xu = tongViXu, let tang = tongViXuThuong else { return nil }
+        return "Xu nạp \(HoaDonFormatting.money(xu - tang)) · Xu tặng \(HoaDonFormatting.money(tang))"
+    }
 }
 
 /// Màu mỗi card lấy Y HỆT hex dùng trong AddRow() của ThongKeTabControl.xaml.cs (Desktop) — không
@@ -371,6 +415,8 @@ extension Color {
     static let thongKeRed = Color(red: 0xDC / 255, green: 0x26 / 255, blue: 0x26 / 255)
     static let thongKeTeal = Color(red: 0x03 / 255, green: 0x69 / 255, blue: 0xA1 / 255)
     static let thongKeOrange = Color(red: 0xF9 / 255, green: 0x73 / 255, blue: 0x16 / 255)
+    /// Màu chữ Xu — cùng màu công tắc "Dùng Xu" ở Chi tiết hoá đơn (HoaDonDetailView.xuChu).
+    static let thongKeXu = Color(red: 0xB4 / 255, green: 0x53 / 255, blue: 0x09 / 255)
 }
 
 /// Card tổng quan mỗi mục — cùng phong cách bo góc 14 + nền màu nhạt như HoaDonRowView/nút "+" của
