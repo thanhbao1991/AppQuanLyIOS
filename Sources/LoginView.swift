@@ -3,14 +3,16 @@ import SwiftUI
 struct LoginView: View {
     @Binding var isLoggedIn: Bool
     @State private var taiKhoan = Prefs.lastTaiKhoan
-    @State private var matKhau = "123456"
+    // Mật khẩu lấy từ Keychain (lưu sau lần đăng nhập thành công trước) — KHÔNG viết cứng trong
+    // code nữa (repo public). Chưa lưu thì để trống, màn hình hiện form gõ tay.
+    @State private var matKhau = MatKhauDaLuu.lay(Prefs.lastTaiKhoan) ?? ""
     @State private var showMatKhau = false
     @State private var loading = false
     @State private var errorText: String?
     @FocusState private var focusedField: Field?
     /// Chụp lại 1 lần lúc mở màn hình — tránh đổi giao diện giữa chừng nếu login tự động fail rồi
     /// set errorText (không được nhảy sang chế độ "thủ công" chỉ vì có lỗi, vẫn phải hiện form).
-    @State private var manualMode = Prefs.manualLogout
+    @State private var manualMode = Prefs.manualLogout || MatKhauDaLuu.lay(Prefs.lastTaiKhoan) == nil
 
     private enum Field { case taiKhoan, matKhau }
 
@@ -184,6 +186,7 @@ struct LoginView: View {
                 return
             }
             Prefs.lastTaiKhoan = taiKhoan
+            MatKhauDaLuu.luu(matKhau, cho: taiKhoan)
             Prefs.saveSession(token: token, refreshToken: resp.refreshToken, displayName: resp.tenHienThi)
             isLoggedIn = true
         case .rejected(let message):

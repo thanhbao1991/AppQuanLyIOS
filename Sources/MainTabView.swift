@@ -336,10 +336,10 @@ private struct MoreMenuView: View {
     @State private var isSwitchingAccount = false
     @State private var switchError: String?
 
-    // Quán chỉ có 2 tài khoản nhân viên dùng chung mật khẩu mặc định (cùng mật khẩu LoginView tự
-    // điền) — chạm tên tài khoản ở Menu là đổi qua tài khoản còn lại, khỏi đăng xuất rồi gõ lại.
+    // Chạm tên tài khoản ở Menu là đổi qua tài khoản còn lại (admin ↔ ty), khỏi đăng xuất rồi gõ
+    // lại. Mật khẩu lấy từ Keychain (MatKhauDaLuu) — tài khoản đó phải đăng nhập tay trên máy này
+    // ít nhất 1 lần.
     private static let taiKhoanChuyenNhanh = ["admin", "ty"]
-    private static let matKhauMacDinh = "123456"
 
     private var taiKhoanKhac: String {
         Prefs.lastTaiKhoan.lowercased() == "ty" ? "admin" : "ty"
@@ -586,6 +586,10 @@ private struct MoreMenuView: View {
     private func switchAccount() async {
         let target = taiKhoanKhac
         guard Self.taiKhoanChuyenNhanh.contains(target) else { return }
+        guard let matKhau = MatKhauDaLuu.lay(target) else {
+            switchError = "Máy này chưa lưu mật khẩu tài khoản \(target). Đăng xuất rồi đăng nhập \(target) bằng tay 1 lần, lần sau chạm tên là chuyển được."
+            return
+        }
         isSwitchingAccount = true
         defer { isSwitchingAccount = false }
 
@@ -593,7 +597,7 @@ private struct MoreMenuView: View {
         // nhân viên có token, phiên cũ giữ token thì máy này nhận mỗi thông báo 2 lần.
         _ = await APIClient.shared.registerApnsDeviceToken(nil)
 
-        switch await APIClient.shared.login(taiKhoan: target, matKhau: Self.matKhauMacDinh) {
+        switch await APIClient.shared.login(taiKhoan: target, matKhau: matKhau) {
         case .success(let resp):
             guard let token = resp.token else {
                 switchError = "Phản hồi từ server không hợp lệ."
@@ -607,6 +611,8 @@ private struct MoreMenuView: View {
             Prefs.saveSession(token: token, refreshToken: resp.refreshToken, displayName: resp.tenHienThi ?? target)
             NotificationCenter.default.post(name: .accountSwitched, object: nil)
         case .rejected(let message):
+            // Mật khẩu đã lưu sai (vừa đổi mật khẩu) — bỏ đi để lần sau báo rõ "chưa lưu".
+            MatKhauDaLuu.xoa(target)
             switchError = message
             PushNotifications.requestAndRegister()
         case .networkError:
