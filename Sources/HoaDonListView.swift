@@ -84,6 +84,16 @@ struct HoaDonListView: View {
         HoaDonFormatting.money(cachedSorted.reduce(0) { $0 + $1.thanhTien })
     }
 
+    /// Phần khách trả bằng Xu QUÁN TẶNG trong các đơn đang hiện — quán không thu được tiền, nên doanh thu
+    /// thật = tổng − phần này (cùng luật tab Thống kê, backend trả sẵn `xuQuanTang`, đã chặn ≤ giá đơn).
+    private var xuTangTotal: Double {
+        cachedSorted.reduce(0) { $0 + ($1.xuQuanTang ?? 0) }
+    }
+
+    private var doanhThuThucText: String {
+        HoaDonFormatting.money(cachedSorted.reduce(0) { $0 + $1.thanhTien } - xuTangTotal)
+    }
+
     /// Tổng tiền theo từng phân loại đơn, gộp trên 1 dòng gọn — icon thay chữ để đỡ tốn ngang, khỏi
     /// bị xuống 2 dòng như bản text cũ ("Ship 203k, T.chỗ 230k...").
     private var phanLoaiTotals: [(phanLoai: String, icon: String, color: Color, text: String)] {
@@ -202,7 +212,17 @@ struct HoaDonListView: View {
                     Button {
                         showPhanLoaiTotals = true
                     } label: {
-                        Text(totalText).font(.headline)
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(totalText).font(.headline)
+                            if xuTangTotal > 0 {
+                                // Doanh thu thật = tổng − Xu quán tặng (07/12/2026, chủ quán muốn nhìn ngay ở tab Đơn).
+                                Text("Xu tặng −\(HoaDonFormatting.money(xuTangTotal)) · Thực \(doanhThuThucText)")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                            }
+                        }
                     }
                     .foregroundColor(.primary)
                     .disabled(phanLoaiTotals.isEmpty)
@@ -214,6 +234,21 @@ struct HoaDonListView: View {
                                     Text(HoaDonFormatting.phanLoaiLabel(item.phanLoai))
                                     Spacer(minLength: 16)
                                     Text("\(item.text)k").foregroundColor(item.color).fontWeight(.semibold)
+                                }
+                            }
+                            if xuTangTotal > 0 {
+                                Divider()
+                                HStack(spacing: 6) {
+                                    Image(systemName: "gift.fill").foregroundColor(.orange).frame(width: 22)
+                                    Text("Xu quán tặng")
+                                    Spacer(minLength: 16)
+                                    Text("−\(HoaDonFormatting.money(xuTangTotal))").foregroundColor(.orange).fontWeight(.semibold)
+                                }
+                                HStack(spacing: 6) {
+                                    Image(systemName: "banknote.fill").foregroundColor(.green).frame(width: 22)
+                                    Text("Doanh thu thực")
+                                    Spacer(minLength: 16)
+                                    Text(doanhThuThucText).fontWeight(.bold)
                                 }
                             }
                         }
