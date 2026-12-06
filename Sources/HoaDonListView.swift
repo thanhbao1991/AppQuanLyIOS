@@ -666,9 +666,19 @@ private struct HoaDonRowView: View {
     private var statusText: String? {
         if item.conLai <= 0.0 {
             // isXu = trả hết bằng Xu; coXu = chỉ một phần bằng Xu (vd hết ví khi đặt, phần còn lại trả tiền mặt).
-            if item.isXu == true { return "Ví Xu" }
+            // 07/12/2026 chủ quán: ghi rõ số Xu QUÁN TẶNG (không tính Xu nạp) — "TM + 10.000 Xu", "CK + 10.000 Xu",
+            // "Xu + 10.000 Xu" (chữ "Xu" đầu = phần Xu nạp); trả hết bằng Xu tặng thì chỉ "25.000 Xu".
+            let xuTang = item.xuQuanTang ?? 0
+            let xuTangText = String(HoaDonFormatting.money(xuTang).dropLast()) + " Xu"
+            if item.isXu == true {
+                guard xuTang > 0 else { return "Ví Xu" }
+                return item.thanhTien - xuTang > 0 ? "Xu + \(xuTangText)" : xuTangText
+            }
             // Có thêm Xu thì viết tắt "CK + Xu" / "TM + Xu" — chữ đầy đủ làm nhãn xuống 2 dòng.
-            if item.coXu == true { return (item.isBank == true) ? "CK + Xu" : "TM + Xu" }
+            if item.coXu == true {
+                let pttt = (item.isBank == true) ? "CK" : "TM"
+                return xuTang > 0 ? "\(pttt) + \(xuTangText)" : "\(pttt) + Xu"
+            }
             return (item.isBank == true) ? "Chuyển khoản" : "Tiền mặt"
         }
         if !(item.ngayNo?.isEmpty ?? true) { return "Ghi nợ" }
