@@ -216,6 +216,8 @@ struct ChiTietHoaDonThanhToanDto: Decodable, Identifiable {
     let tuDongLuc: String?
     /// Tài khoản đã bấm thu tiền — nil nếu dòng do hệ thống tự thu (SePay webhook, xem tuDongLuc).
     let tenTaiKhoan: String?
+    /// Dòng Ví Xu: phần là Xu QUÁN TẶNG, còn lại (soTien − phần này) là Xu khách nạp (07/12/2026).
+    var phanXuThuong: Double? = nil
 }
 
 // ---- Chi tiêu hằng ngày ----

@@ -64,6 +64,15 @@ struct ThanhToanListView: View {
             .reduce(0) { $0 + $1.soTien }
     }
 
+    /// Tách Ví Xu thành Xu QUÁN TẶNG (quán không thu được đồng nào) và Xu NẠP (tiền thật khách đã chuyển
+    /// lúc nạp) — chủ quán 07/12/2026 cần biết tiền thu thật sự.
+    private var totalXuTang: Double {
+        filteredItems.filter { $0.phuongThucThanhToanId?.lowercased() == PaymentMethod.viXuId }
+            .reduce(0) { $0 + min($1.phanXuThuong ?? 0, $1.soTien) }
+    }
+
+    private var totalXuNap: Double { totalViXu - totalXuTang }
+
     private var totalChuyenKhoan: Double {
         filteredItems.filter { $0.phuongThucThanhToanId?.lowercased() == PaymentMethod.chuyenKhoanId }
             .reduce(0) { $0 + $1.soTien }
@@ -162,8 +171,11 @@ struct ThanhToanListView: View {
                         HStack(spacing: 8) {
                             footerChip(AppIcon.tienMat, HoaDonFormatting.money(totalTienMat), .successColor)
                             footerChip(AppIcon.chuyenKhoan, HoaDonFormatting.money(totalChuyenKhoan), .brandPrimary)
-                            if totalViXu > 0 {
-                                footerChip(AppIcon.viXu, HoaDonFormatting.money(totalViXu), .orange)
+                            if totalXuNap > 0 {
+                                footerChip(AppIcon.viXu, "Nạp " + HoaDonFormatting.money(totalXuNap), .orange)
+                            }
+                            if totalXuTang > 0 {
+                                footerChip("gift.fill", "Tặng " + HoaDonFormatting.money(totalXuTang), .pinkColor)
                             }
                         }
                     }
@@ -283,6 +295,17 @@ private struct ThanhToanRowView: View {
         isViXu ? .orange : (isBank ? .brandPrimary : .successColor)
     }
 
+    /// Dòng Ví Xu: ghi rõ Xu tặng / Xu nạp (trả lẫn thì cả 2 số) — 07/12/2026.
+    private var xuText: String? {
+        guard isViXu else { return nil }
+        let tang = min(item.phanXuThuong ?? 0, item.soTien)
+        let nap = item.soTien - tang
+        if tang <= 0 { return "Xu nạp" }
+        if nap <= 0 { return "Xu tặng" }
+        let so = { (v: Double) in String(HoaDonFormatting.money(v).dropLast()) }
+        return "Tặng \(so(tang)) · Nạp \(so(nap))"
+    }
+
     private var methodEmoji: String {
         isViXu ? AppIcon.viXu : (isBank ? AppIcon.chuyenKhoan : AppIcon.tienMat)
     }
@@ -313,9 +336,14 @@ private struct ThanhToanRowView: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(HoaDonFormatting.money(item.soTien))
-                .font(.subheadline.weight(.bold))
-                .foregroundColor(methodColor)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(HoaDonFormatting.money(item.soTien))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundColor(methodColor)
+                if let xuText {
+                    Text(xuText).font(.caption.weight(.medium)).foregroundColor(.textMuted).lineLimit(1)
+                }
+            }
         }
         .padding(12)
         // 02/11/2026: cả thẻ đổ màu phương thức (đúng màu nền tròn icon cũ), đồng bộ tab Đơn. 09/11: thẻ bo 18 có bóng.
