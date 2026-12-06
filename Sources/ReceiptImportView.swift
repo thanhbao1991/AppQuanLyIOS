@@ -143,6 +143,10 @@ struct ReceiptDraftLine: Identifiable {
     var nhom: String? = nil
     /// Phân loại Shopee đã chọn — hiện nổi bật vì tên sản phẩm Shopee liệt kê đủ các vị bán.
     var phanLoai: String? = nil
+    /// Backend đã quy đổi set/combo → đơn vị lẻ (vd "Set 5 → 5 Bịch × 50.000đ").
+    var quyDoi: String? = nil
+    /// Đơn giá lệch hẳn lần mua trước — chữ cảnh báo màu cam.
+    var canhBaoGia: String? = nil
 
     var thanhTien: Double { soLuong * donGia }
 }
@@ -188,7 +192,9 @@ struct ReceiptReviewSheet: View {
                 nguyenLieuTen: l.suggestedNguyenLieuTen,
                 fromLearnedAlias: l.suggestedFromLearnedAlias,
                 soLuong: l.soLuong,
-                donGia: l.donGia
+                donGia: l.donGia,
+                quyDoi: l.quyDoi,
+                canhBaoGia: l.canhBaoGia
             )
         })
     }
@@ -355,6 +361,12 @@ struct ReceiptReviewSheet: View {
                     Text("Chưa khớp — chọn nguyên liệu").font(.caption).foregroundColor(.warningColor)
                 } else if line.wrappedValue.fromLearnedAlias {
                     Text("Khớp từ lần trước").font(.caption).foregroundColor(.successColor)
+                }
+                if let quyDoi = line.wrappedValue.quyDoi {
+                    Text("Đã tính theo gói lẻ: \(quyDoi)").font(.caption.bold()).foregroundColor(.brandPrimary)
+                }
+                if let canhBao = line.wrappedValue.canhBaoGia {
+                    Text(canhBao).font(.caption.bold()).foregroundColor(.warningColor)
                 }
             }
             Spacer()

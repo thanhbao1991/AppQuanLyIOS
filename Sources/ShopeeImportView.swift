@@ -316,6 +316,13 @@ private struct ShopeeImportSheet: View {
             drafts[i].nguyenLieuId = m.suggestedNguyenLieuId
             drafts[i].nguyenLieuTen = m.suggestedNguyenLieuTen
             drafts[i].fromLearnedAlias = m.suggestedFromLearnedAlias
+            // 06/12/2026: backend quy đổi "set 5 gói" → 5 đơn vị lẻ; dùng số của backend (trước đây bỏ qua).
+            if m.quyDoi != nil, m.soLuong > 0 {
+                drafts[i].soLuong = m.soLuong
+                drafts[i].donGia = m.donGia
+            }
+            drafts[i].quyDoi = m.quyDoi
+            drafts[i].canhBaoGia = m.canhBaoGia
         }
         reviewLines = ReviewPayload(lines: drafts)
     }

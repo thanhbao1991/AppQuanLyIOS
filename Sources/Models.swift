@@ -275,6 +275,10 @@ struct ReceiptParseLineDto: Decodable, Identifiable {
     let suggestedNguyenLieuId: String?
     let suggestedNguyenLieuTen: String?
     let suggestedFromLearnedAlias: Bool
+    /// Backend tự quy đổi "set/combo/lốc N" → N đơn vị lẻ (soLuong/donGia ở trên đã là số sau quy đổi) — 06/12/2026.
+    var quyDoi: String? = nil
+    /// Đơn giá lệch hẳn lần mua trước → hiện cảnh báo để kiểm tra số lượng.
+    var canhBaoGia: String? = nil
 }
 
 struct ReceiptParseResultDto: Decodable {
