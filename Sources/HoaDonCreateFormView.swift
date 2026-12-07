@@ -44,7 +44,7 @@ struct HoaDonCreateFormView: View {
 
     // Món
     @State private var items: [DraftChiTiet] = []
-    @State private var pickerTarget: PickerTarget? = PickerTarget(index: nil)
+    @State private var pickerTarget: PickerTarget? = PickerTarget(itemId: nil)
     @State private var sanPhamList: [SanPhamDto] = []
     @State private var toppingList: [ToppingDto] = []
     @State private var giaRiengList: [KhachHangGiaBanDto] = []
@@ -97,8 +97,8 @@ struct HoaDonCreateFormView: View {
     @State private var applyingPresets = true
 
     private struct PickerTarget: Identifiable {
-        let index: Int?  // nil = thêm mới, có giá trị = sửa items[index]
-        var id: String { index.map(String.init) ?? "new" }
+        let itemId: String?  // nil = thêm mới, có giá trị = sửa món có DraftChiTiet.id này
+        var id: String { itemId ?? "new" }
     }
 
     /// Dòng SĐT/địa chỉ đang sửa trong editKhachForm — id giữ nguyên của KhachHangPhone/AddressDto
@@ -571,12 +571,15 @@ struct HoaDonCreateFormView: View {
             // dòng món chỉ mở rộng panel tại chỗ sang chế độ sửa, cùng cuộn chung với phần còn lại
             // của form.
             if let pickerTarget {
+                // Trỏ món đang sửa theo id, không theo số thứ tự: xoá dòng (nút thùng rác) khi panel
+                // đang mở sửa làm số thứ tự cũ vượt mảng → văng "Index out of range" (crash 07/12/2026).
+                let editingId = pickerTarget.itemId.flatMap { id in items.contains { $0.id == id } ? id : nil }
                 Divider()
                 ProductPickerPanel(
                     sanPhamList: sanPhamList,
                     toppingList: toppingList,
                     giaRiengMap: giaRiengMap,
-                    editingItem: pickerTarget.index.map { items[$0] },
+                    editingItem: editingId.flatMap { id in items.first { $0.id == id } },
                     autoFocusSearchOnAppear: !(phanLoai == "Mh" || phanLoai == "Ship"),
                     onAdd: { draft in
                         items.append(draft)
@@ -586,19 +589,20 @@ struct HoaDonCreateFormView: View {
                         // để chọn món tiếp theo nhanh. Cần sửa thì tự bấm vào dòng món trong danh
                         // sách bên trên.
                     },
-                    onSaveEdit: pickerTarget.index.map { idx -> (DraftChiTiet) -> Void in
+                    onSaveEdit: editingId.map { eid -> (DraftChiTiet) -> Void in
                         { draft in
+                            guard let idx = items.firstIndex(where: { $0.id == eid }) else { return }
                             items[idx] = draft
                             recalcGiamGia()
                         }
                     },
-                    onDelete: pickerTarget.index.map { idx -> () -> Void in
+                    onDelete: editingId.map { eid -> () -> Void in
                         {
-                            items.remove(at: idx)
+                            items.removeAll { $0.id == eid }
                             recalcGiamGia()
                         }
                     },
-                    onClose: { self.pickerTarget = PickerTarget(index: nil) }
+                    onClose: { self.pickerTarget = PickerTarget(itemId: nil) }
                 )
                 .id(pickerTarget.id)
             }
@@ -630,7 +634,8 @@ struct HoaDonCreateFormView: View {
                 Text(HoaDonFormatting.moneyFormatter.string(from: NSNumber(value: item.thanhTien)) ?? "\(Int(item.thanhTien))")
                     .font(.subheadline.bold())
                 Button {
-                    items.remove(at: index)
+                    if pickerTarget?.itemId == item.id { pickerTarget = PickerTarget(itemId: nil) }
+                    items.removeAll { $0.id == item.id }
                     recalcGiamGia()
                 } label: {
                     Image(systemName: "trash").foregroundColor(.dangerColor).font(.caption)
@@ -638,7 +643,7 @@ struct HoaDonCreateFormView: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { pickerTarget = PickerTarget(index: index) }
+        .onTapGesture { pickerTarget = PickerTarget(itemId: item.id) }
     }
 
     // ══════════════════════════════════════════════

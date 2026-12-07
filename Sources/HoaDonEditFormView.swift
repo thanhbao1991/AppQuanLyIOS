@@ -18,7 +18,7 @@ struct HoaDonEditFormView: View {
     @State private var phanLoai = ""
     @State private var tenBan = ""
     @State private var items: [DraftChiTiet] = []
-    @State private var pickerTarget: PickerTarget? = PickerTarget(index: nil)
+    @State private var pickerTarget: PickerTarget? = PickerTarget(itemId: nil)
     @State private var sanPhamList: [SanPhamDto] = []
     @State private var toppingList: [ToppingDto] = []
     @State private var giaRiengList: [KhachHangGiaBanDto] = []
@@ -96,8 +96,8 @@ struct HoaDonEditFormView: View {
     }
 
     private struct PickerTarget: Identifiable {
-        let index: Int?
-        var id: String { index.map(String.init) ?? "new" }
+        let itemId: String?  // nil = thêm mới, có giá trị = sửa món có DraftChiTiet.id này
+        var id: String { itemId ?? "new" }
     }
 
     private struct EditContactRow: Identifiable {
@@ -540,13 +540,16 @@ struct HoaDonEditFormView: View {
 
             // Ô tìm món luôn hiện sẵn (không ẩn sau nút "Thêm món") — khớp form Tạo đơn.
             if let pickerTarget {
+                // Trỏ món đang sửa theo id, không theo số thứ tự: xoá dòng (nút thùng rác) khi panel
+                // đang mở sửa làm số thứ tự cũ vượt mảng → văng "Index out of range" (crash 07/12/2026).
+                let editingId = pickerTarget.itemId.flatMap { id in items.contains { $0.id == id } ? id : nil }
                 Divider()
                 ProductPickerPanel(
                     sanPhamList: sanPhamList,
                     toppingList: toppingList,
                     // Sửa đơn không tự áp giá riêng khi thêm/đổi món — giá riêng chỉ áp lúc tạo đơn mới.
                     giaRiengMap: [:],
-                    editingItem: pickerTarget.index.map { items[$0] },
+                    editingItem: editingId.flatMap { id in items.first { $0.id == id } },
                     autoFocusSearchOnAppear: false,
                     onAdd: { draft in
                         items.append(draft)
@@ -555,13 +558,16 @@ struct HoaDonEditFormView: View {
                         // để chọn món tiếp theo nhanh. Cần sửa thì tự bấm vào dòng món trong danh
                         // sách bên trên.
                     },
-                    onSaveEdit: pickerTarget.index.map { idx -> (DraftChiTiet) -> Void in
-                        { draft in items[idx] = draft }
+                    onSaveEdit: editingId.map { eid -> (DraftChiTiet) -> Void in
+                        { draft in
+                            guard let idx = items.firstIndex(where: { $0.id == eid }) else { return }
+                            items[idx] = draft
+                        }
                     },
-                    onDelete: pickerTarget.index.map { idx -> () -> Void in
-                        { items.remove(at: idx) }
+                    onDelete: editingId.map { eid -> () -> Void in
+                        { items.removeAll { $0.id == eid } }
                     },
-                    onClose: { self.pickerTarget = PickerTarget(index: nil) }
+                    onClose: { self.pickerTarget = PickerTarget(itemId: nil) }
                 )
                 .id(pickerTarget.id)
             }
@@ -593,14 +599,15 @@ struct HoaDonEditFormView: View {
                 Text(HoaDonFormatting.money(item.thanhTien))
                     .font(.subheadline.bold())
                 Button {
-                    items.remove(at: index)
+                    if pickerTarget?.itemId == item.id { pickerTarget = PickerTarget(itemId: nil) }
+                    items.removeAll { $0.id == item.id }
                 } label: {
                     Image(systemName: "trash").foregroundColor(.dangerColor).font(.caption)
                 }
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { pickerTarget = PickerTarget(index: index) }
+        .onTapGesture { pickerTarget = PickerTarget(itemId: item.id) }
     }
 
     // ══════════════════════════════════════════════
