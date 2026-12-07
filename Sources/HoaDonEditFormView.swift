@@ -680,19 +680,21 @@ struct HoaDonEditFormView: View {
 
     private func load() async {
         async let d = APIClient.shared.getHoaDonDetail(hoaDonId)
-        async let sp = APIClient.shared.getSanPhamList()
-        async let tp = APIClient.shared.getToppingList()
-        async let gr = APIClient.shared.getKhachHangGiaBanList()
+        async let sp = APIClient.shared.getSanPhamListOrNil()
+        async let tp = APIClient.shared.getToppingListOrNil()
+        async let gr = APIClient.shared.getKhachHangGiaBanListOrNil()
         let (detailResult, spResult, tpResult, grResult) = await (d, sp, tp, gr)
+        // Lượt bị huỷ (.task chạy lại) không ghi gì — xem HoaDonCreateFormView.loadCatalog() (07/12/2026).
+        if Task.isCancelled { return }
 
         guard let detailResult else {
             loadError = "Không tải được hoá đơn."
             loading = false
             return
         }
-        sanPhamList = spResult
-        toppingList = tpResult
-        giaRiengList = grResult
+        if let spResult { sanPhamList = spResult }
+        if let tpResult { toppingList = tpResult }
+        if let grResult { giaRiengList = grResult }
 
         phanLoai = detailResult.phanLoai ?? ""
         tenBan = detailResult.tenBan ?? ""

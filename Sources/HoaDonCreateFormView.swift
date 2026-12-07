@@ -729,13 +729,18 @@ struct HoaDonCreateFormView: View {
     // Logic
     // ══════════════════════════════════════════════
 
+    /// 07/12/2026: .task có lúc chạy lại ngay khi màn vừa mở (log nginx: /api/Topping 499 rồi 200 cùng giây) —
+    /// lượt bị huỷ KHÔNG được ghi gì (trước đây nó ghi [] đè lên kết quả của lượt sau → mất tab Topping),
+    /// và tải lỗi (nil) thì giữ nguyên danh sách đang có.
     private func loadCatalog() async {
-        async let sp = APIClient.shared.getSanPhamList()
-        async let tp = APIClient.shared.getToppingList()
-        async let gr = APIClient.shared.getKhachHangGiaBanList()
-        sanPhamList = await sp
-        toppingList = await tp
-        giaRiengList = await gr
+        async let sp = APIClient.shared.getSanPhamListOrNil()
+        async let tp = APIClient.shared.getToppingListOrNil()
+        async let gr = APIClient.shared.getKhachHangGiaBanListOrNil()
+        let (spKq, tpKq, grKq) = await (sp, tp, gr)
+        if Task.isCancelled { return }
+        if let spKq { sanPhamList = spKq }
+        if let tpKq { toppingList = tpKq }
+        if let grKq { giaRiengList = grKq }
     }
 
     private func applyPresets() async {

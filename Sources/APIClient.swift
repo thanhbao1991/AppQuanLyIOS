@@ -51,7 +51,7 @@ actor APIClient {
         }
         // Chính app sửa món/nhóm (server không bắn SignalR lại cho người gửi) → bỏ thực đơn đang nhớ.
         let p = req.url?.path.lowercased() ?? ""
-        let suaMon = req.httpMethod != "GET" && (p.hasPrefix("/api/sanpham") || p.hasPrefix("/api/nhomsanpham"))
+        let suaMon = req.httpMethod != "GET" && (p.hasPrefix("/api/sanpham") || p.hasPrefix("/api/nhomsanpham") || p.hasPrefix("/api/topping"))
         if suaMon { xoaCacheSanPham() }
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
@@ -1479,6 +1479,7 @@ actor APIClient {
         sanPhamDoi += 1
         sanPhamCache = nil
         sanPhamDangTai = nil
+        toppingCache = nil
     }
 
     /// Ảnh menu đã làm nền nhưng chưa biết món (cổng tab Kê). nil = lỗi mạng.
@@ -1513,16 +1514,35 @@ actor APIClient {
         await getSanPhamListOrNil(includeNgungBan: includeNgungBan) ?? []
     }
 
-    func getToppingList() async -> [ToppingDto] {
-        let req = makeRequest("/api/Topping")
-        let (data, _) = await send(req)
-        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[ToppingDto]>.self, from: data), env.isSuccess else { return [] }
-        return (env.data ?? []).filter { !$0.ngungBan }
+    /// Topping đang bán cho màn tạo/sửa đơn. nil = tải LỖI (khác [] = thật sự không có topping) — trước 07/12/2026
+    /// lỗi bị nuốt thành [] làm MẤT tab Topping (log nginx: ~6% lượt /api/Topping bị huỷ 499 khi màn tạo đơn
+    /// tự chạy lại .task lúc mới mở app/vào lại từ nền). Nhớ 10 phút như thực đơn, bỏ nhớ cùng lúc với
+    /// xoaCacheSanPham() (SignalR "topping" đổi, app vào lại từ nền, chính app sửa topping); lỗi mạng thì
+    /// thử lại 1 lần, vẫn lỗi mà còn bản cũ thì dùng bản cũ.
+    func getToppingListOrNil() async -> [ToppingDto]? {
+        if let c = toppingCache, -c.luc.timeIntervalSinceNow < 600 { return c.ds }
+        let doiLucBatDau = sanPhamDoi
+        for lan in 0..<2 {
+            if Task.isCancelled { break }
+            if lan > 0 { try? await Task.sleep(nanoseconds: 400_000_000) }
+            let (data, _) = await send(makeRequest("/api/Topping"))
+            if let data, let env = try? JSONDecoder().decode(ApiEnvelope<[ToppingDto]>.self, from: data), env.isSuccess {
+                let ds = (env.data ?? []).filter { !$0.ngungBan }
+                toppingBanCuoi = ds
+                if doiLucBatDau == sanPhamDoi { toppingCache = (ds, Date()) }
+                return ds
+            }
+        }
+        return toppingBanCuoi
     }
+
+    private var toppingCache: (ds: [ToppingDto], luc: Date)?
+    /// Bản tải được gần nhất (không hết hạn) — chỉ dùng làm dự phòng khi tải lại bị lỗi.
+    private var toppingBanCuoi: [ToppingDto]?
 
     // ---- Topping (quản trị — ToppingListView, thay ToppingWindow bên Desktop) ----
 
-    /// Khác getToppingList() ở chỗ KHÔNG lọc ngừng bán — màn quản trị cần thấy cả món đã ngừng bán.
+    /// Khác getToppingListOrNil() ở chỗ KHÔNG lọc ngừng bán — màn quản trị cần thấy cả món đã ngừng bán.
     /// nil = tải LỖI, khác với [] = thật sự trống — màn danh sách dùng bản này để không hiện "trống" khi chỉ rớt mạng.
     func getToppingAdminOrNil() async -> [ToppingDto]? {
         let req = makeRequest("/api/Topping")
@@ -1578,12 +1598,24 @@ actor APIClient {
 
     /// Giá riêng đã lưu cho MỌI khách — endpoint không hỗ trợ lọc theo khách (khớp cách Desktop
     /// tải hết AppDataCache.GiaBanRiengs rồi lọc cục bộ theo KhachHangId khi cần).
-    func getKhachHangGiaBanList() async -> [KhachHangGiaBanDto] {
-        let req = makeRequest("/api/KhachHangGiaBan?take=5000")
-        let (data, _) = await send(req)
-        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[KhachHangGiaBanDto]>.self, from: data), env.isSuccess else { return [] }
-        return env.data ?? []
+    /// Giá riêng của khách cho màn tạo/sửa đơn. nil = tải LỖI — trước 07/12/2026 lỗi bị nuốt thành [] nên khách
+    /// có giá riêng bị tính giá thường (log nginx có lượt 499). Không nhớ có hạn (giá riêng sửa thường xuyên),
+    /// chỉ thử lại 1 lần; vẫn lỗi thì trả bản tải được gần nhất (nếu có).
+    func getKhachHangGiaBanListOrNil() async -> [KhachHangGiaBanDto]? {
+        for lan in 0..<2 {
+            if Task.isCancelled { break }
+            if lan > 0 { try? await Task.sleep(nanoseconds: 400_000_000) }
+            let (data, _) = await send(makeRequest("/api/KhachHangGiaBan?take=5000"))
+            if let data, let env = try? JSONDecoder().decode(ApiEnvelope<[KhachHangGiaBanDto]>.self, from: data), env.isSuccess {
+                let ds = env.data ?? []
+                giaRiengBanCuoi = ds
+                return ds
+            }
+        }
+        return giaRiengBanCuoi
     }
+
+    private var giaRiengBanCuoi: [KhachHangGiaBanDto]?
 
     // ---- Giá riêng (quản trị — GiaRiengListView, thay GiaRiengWindow bên Desktop) ----
 
