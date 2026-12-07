@@ -692,8 +692,14 @@ struct HoaDonEditFormView: View {
             loading = false
             return
         }
-        if let spResult { sanPhamList = spResult }
-        if let tpResult { toppingList = tpResult }
+        // Món/topping của đơn được dựng lại từ thực đơn — thiếu thực đơn mà vẫn mở form thì lưu sẽ XOÁ món/topping.
+        guard let spResult, let tpResult else {
+            loadError = "Không tải được thực đơn — đóng rồi mở lại đơn."
+            loading = false
+            return
+        }
+        sanPhamList = spResult
+        toppingList = tpResult
         if let grResult { giaRiengList = grResult }
 
         phanLoai = detailResult.phanLoai ?? ""
