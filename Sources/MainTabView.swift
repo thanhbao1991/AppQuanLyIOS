@@ -464,6 +464,13 @@ private struct MoreMenuView: View {
                     } label: {
                         MenuLabel("SQL nhanh", "terminal")
                     }
+
+                    // Chat với Gemini (agy) trên máy dev qua wifi quán — cần địa chỉ bí mật, chỉ chủ quán có.
+                    NavigationLink {
+                        GeminiMayDevView()
+                    } label: {
+                        MenuLabel("Gemini máy dev", "sparkles")
+                    }
                 }
 
                 Section {

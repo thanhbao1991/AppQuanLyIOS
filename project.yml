@@ -51,6 +51,10 @@ targets:
         NSMicrophoneUsageDescription: Bộ đàm quầy — giữ nút hoặc nghe cuộc gọi để nói chuyện với máy quầy.
         NSPhotoLibraryUsageDescription: Chọn ảnh từ album Yêu thích để cập nhật ảnh món trong menu.
         NSPhotoLibraryAddUsageDescription: Lưu Video Thoại vừa tạo vào Ảnh để đăng TikTok.
+        # Gemini máy dev (07/12/2026): nối thẳng máy dev qua wifi quán bằng http://192.168.x.x — GeminiMayDevView.swift.
+        NSLocalNetworkUsageDescription: Nối tới máy tính trong quán qua wifi để dùng Gemini máy dev.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         CFBundleURLTypes:
           - CFBundleURLName: com.denncoffee.appquanly
             CFBundleURLSchemes:
