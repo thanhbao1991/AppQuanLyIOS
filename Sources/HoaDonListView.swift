@@ -701,18 +701,24 @@ private struct HoaDonRowView: View {
             return (item.isBank == true) ? "Chuyển khoản" : "Tiền mặt"
         }
         if !(item.ngayNo?.isEmpty ?? true) { return "Ghi nợ" }
-        // 09/12/2026 chủ quán: chưa thoát mà đã trả một phần (thường là Xu trừ lúc đặt app) → số âm phần
-        // còn thiếu + các khoản đã trả, vd "−25.600 + 1.400 Xu tặng" — trước chỉ "Chưa thoát" nên Xu tặng
-        // ở footer không thấy trên thẻ nào.
-        if !laChoXacNhan, let tm = item.tienMatThu, let ck = item.chuyenKhoanThu, let xu = item.xuThu,
-           tm + ck + xu > 0 {
-            let tang = min(item.xuQuanTang ?? 0, xu)
-            let daTra = [(tm, "TM"), (ck, "CK"), (xu - tang, "Xu nạp"), (tang, "Xu tặng")]
-                .filter { $0.0 > 0 }
-                .map { "\(Self.so($0.0)) \($0.1)" }
-            return (["−" + Self.so(item.conLai)] + daTra).joined(separator: " + ")
-        }
+        // 09/12/2026 chủ quán: chưa thoát mà đã trả một phần (thường là Xu trừ lúc đặt app) → nhãn
+        // "Còn lại: 25.600", các khoản đã trả ở dòng xám nhỏ bên dưới (daTraText) — trước chỉ "Chưa thoát"
+        // nên Xu tặng ở footer không thấy trên thẻ nào.
+        if daTraText != nil { return "Còn lại: " + Self.so(item.conLai) }
         return laChoXacNhan ? "Chờ xác nhận" : "Chưa thoát"
+    }
+
+    /// Đơn chưa thoát đã trả một phần: "15.000 nạp + 5.400 tặng" (toàn Xu) / "10.000 CK + 1.400 Xu tặng".
+    private var daTraText: String? {
+        guard item.conLai > 0, item.ngayNo?.isEmpty ?? true, !laChoXacNhan,
+              let tm = item.tienMatThu, let ck = item.chuyenKhoanThu, let xu = item.xuThu,
+              tm + ck + xu > 0 else { return nil }
+        let tang = min(item.xuQuanTang ?? 0, xu)
+        let toanXu = tm <= 0 && ck <= 0
+        return [(tm, "TM"), (ck, "CK"), (xu - tang, toanXu ? "nạp" : "Xu nạp"), (tang, toanXu ? "tặng" : "Xu tặng")]
+            .filter { $0.0 > 0 }
+            .map { "\(Self.so($0.0)) \($0.1)" }
+            .joined(separator: " + ")
     }
 
     /// 25600 → "25.600" (bỏ "đ").
@@ -815,6 +821,10 @@ private struct HoaDonRowView: View {
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(statusColor)
                     .clipShape(Capsule())
+                }
+                if let daTraText {
+                    Text(daTraText).font(.caption2).foregroundColor(.textMuted)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
         }
