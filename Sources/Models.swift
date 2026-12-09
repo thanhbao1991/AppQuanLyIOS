@@ -87,6 +87,11 @@ struct HoaDonListDto: Decodable, Identifiable {
     /// Phần khách trả bằng Xu QUÁN TẶNG — đã trừ khỏi doanh thu thống kê (05/12/2026). Chỉ danh sách đơn của
     /// card Doanh thu (doanh-thu-chi-tiet-thang) có, chỗ khác 0/nil.
     var xuQuanTang: Double? = nil
+    /// Số tiền đã thu theo từng phương thức (09/12/2026) — nhãn trả lẫn "25k CK + 5k Xu tặng".
+    /// xuThu = tổng Ví Xu (nạp + tặng). nil khi backend cũ.
+    var tienMatThu: Double? = nil
+    var chuyenKhoanThu: Double? = nil
+    var xuThu: Double? = nil
 }
 
 struct ChiTietHoaDonToppingResponseDto: Decodable, Identifiable {

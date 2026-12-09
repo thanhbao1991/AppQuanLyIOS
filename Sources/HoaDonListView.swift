@@ -668,6 +668,19 @@ private struct HoaDonRowView: View {
             // isXu = trả hết bằng Xu; coXu = chỉ một phần bằng Xu (vd hết ví khi đặt, phần còn lại trả tiền mặt).
             // 07/12/2026 chủ quán: ghi rõ số Xu QUÁN TẶNG (không tính Xu nạp) — "TM + 10.000 Xu", "CK + 10.000 Xu",
             // "Xu + 10.000 Xu" (chữ "Xu" đầu = phần Xu nạp); trả hết bằng Xu tặng thì chỉ "25.000 Xu".
+            // 09/12/2026 chủ quán: trả từ 2 phương thức trở lên thì ghi rõ số tiền từng khoản —
+            // "23k Xu nạp + 2k Xu tặng", "25k CK + 5k Xu tặng"; 1 phương thức thì giữ chữ gọn.
+            if let tm = item.tienMatThu, let ck = item.chuyenKhoanThu, let xu = item.xuThu {
+                let tang = min(item.xuQuanTang ?? 0, xu)
+                let parts: [(Double, String, String)] = [
+                    (tm, "TM", "Tiền mặt"), (ck, "CK", "Chuyển khoản"),
+                    (xu - tang, "Xu nạp", "Xu nạp"), (tang, "Xu tặng", "Xu tặng")
+                ].filter { $0.0 > 0 }
+                if parts.count == 1 { return parts[0].2 }
+                if parts.count > 1 {
+                    return parts.map { "\(Self.soK($0.0)) \($0.1)" }.joined(separator: " + ")
+                }
+            }
             let xuTang = item.xuQuanTang ?? 0
             let xuTangText = String(HoaDonFormatting.money(xuTang).dropLast()) + " Xu"
             if item.isXu == true {
@@ -683,6 +696,14 @@ private struct HoaDonRowView: View {
         }
         if !(item.ngayNo?.isEmpty ?? true) { return "Ghi nợ" }
         return laChoXacNhan ? "Chờ xác nhận" : "Chưa thoát"
+    }
+
+    /// 25000 → "25k", 1100 → "1,1k", 1150 → "1.150đ".
+    private static func soK(_ v: Double) -> String {
+        let tram = (v / 100).rounded()
+        guard abs(tram * 100 - v) < 0.5 else { return HoaDonFormatting.money(v) }
+        let k = Int(tram) / 10, le = Int(tram) % 10
+        return le == 0 ? "\(k)k" : "\(k),\(le)k"
     }
 
     private var statusColor: Color {
@@ -776,6 +797,7 @@ private struct HoaDonRowView: View {
                             Image(systemName: AppIcon.tuDong).font(.caption2)
                         }
                         Text(statusText).font(.caption2.bold())
+                            .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .foregroundColor(.white)
                     .padding(.horizontal, 8).padding(.vertical, 2)
