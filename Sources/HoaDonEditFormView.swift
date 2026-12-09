@@ -135,7 +135,7 @@ struct HoaDonEditFormView: View {
                                 Text(errorMessage).foregroundColor(.dangerColor).font(.footnote)
                             }
                             if !unmatchedNames.isEmpty {
-                                Text("Không khớp được món trong catalog hiện tại, giữ nguyên không sửa được:\n\(unmatchedNames.joined(separator: ", "))")
+                                Text("Không ghép được với thực đơn hiện tại: \(unmatchedNames.joined(separator: ", ")).\nLưu ở đây sẽ làm mất phần này nên đã khoá nút Lưu — sửa đơn này trên máy quầy.")
                                     .font(.footnote).foregroundColor(.warningColor)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(10)
@@ -175,7 +175,7 @@ struct HoaDonEditFormView: View {
                         .tint(hasChanges ? .warningColor : .brandPrimary)
                         .controlSize(.large)
                         .buttonBorderShape(.roundedRectangle(radius: 14))
-                        .disabled(saving || items.isEmpty)
+                        .disabled(saving || items.isEmpty || !unmatchedNames.isEmpty)
                         .padding(.horizontal, 16)
                         .padding(.top, 10)
                         .padding(.bottom, 8)
@@ -680,7 +680,8 @@ struct HoaDonEditFormView: View {
 
     private func load() async {
         async let d = APIClient.shared.getHoaDonDetail(hoaDonId)
-        async let sp = APIClient.shared.getSanPhamListOrNil()
+        // Lấy cả món ĐÃ NGỪNG BÁN để ghép được dòng cũ của đơn; ô chọn món bên dưới vẫn chỉ hiện món đang bán.
+        async let sp = APIClient.shared.getSanPhamListOrNil(includeNgungBan: true)
         async let tp = APIClient.shared.getToppingListOrNil()
         async let gr = APIClient.shared.getKhachHangGiaBanListOrNil()
         let (detailResult, spResult, tpResult, grResult) = await (d, sp, tp, gr)
@@ -698,7 +699,7 @@ struct HoaDonEditFormView: View {
             loading = false
             return
         }
-        sanPhamList = spResult
+        sanPhamList = spResult.filter { !$0.ngungBan }
         toppingList = tpResult
         if let grResult { giaRiengList = grResult }
 
@@ -710,20 +711,25 @@ struct HoaDonEditFormView: View {
         sdt = detailResult.soDienThoaiText ?? ""
         diaChi = detailResult.diaChiText ?? ""
 
+        // Dòng/topping không ghép được thì KHÔNG có trong `items` → lưu sẽ xoá chúng (backend ghi đè toàn bộ chi
+        // tiết) → báo + khoá nút Lưu. Trước 09/12/2026 ghép theo TÊN nên món/topping đổi tên bị rơi âm thầm.
         var unmatched: [String] = []
         items = (detailResult.chiTietHoaDons ?? []).compactMap { ct -> DraftChiTiet? in
-            guard let sp = spResult.first(where: { $0.ten == ct.tenSanPham }) else {
+            guard let mon = Self.ghepMon(ct, thucDon: spResult) else {
                 unmatched.append(ct.tenSanPham)
                 return nil
             }
-            let bt = sp.bienThe.first(where: { $0.tenBienThe == ct.tenBienThe }) ?? sp.bienThe.first(where: { $0.macDinh }) ?? sp.bienThe.first
-            guard let bt else {
-                unmatched.append(ct.tenSanPham)
-                return nil
+            let toppings: [DraftTopping]
+            if let tps = ct.toppingDtos {
+                toppings = Self.ghepTopping(tps, catalog: tpResult)
+            } else {
+                // Backend cũ chưa trả mã topping → ghép theo tên như trước.
+                let (ds, thieu) = parseToppingText(ct.toppingText, catalog: tpResult)
+                toppings = ds
+                unmatched += thieu.map { "\($0) (topping của \(ct.tenSanPham))" }
             }
-            let toppings = parseToppingText(ct.toppingText, catalog: tpResult)
             return DraftChiTiet(
-                sanPhamBienTheId: bt.id, tenSanPham: sp.ten, tenBienThe: bt.tenBienThe,
+                sanPhamBienTheId: mon.bt.id, tenSanPham: mon.sp.ten, tenBienThe: mon.bt.tenBienThe,
                 soLuong: ct.soLuong, donGia: ct.donGia, noteText: ct.noteText ?? "", toppings: toppings
             )
         }
@@ -737,11 +743,37 @@ struct HoaDonEditFormView: View {
         loading = false
     }
 
-    /// toppingText dạng "Trân châu, Thạch x2" (BuildToppingText Desktop) — parse lại theo tên để
-    /// khớp toppingId trong catalog hiện tại, vì HoaDonDetailDto không trả thẳng toppingId từng dòng.
-    private func parseToppingText(_ text: String?, catalog: [ToppingDto]) -> [DraftTopping] {
-        guard let text, !text.isEmpty else { return [] }
-        return text.split(separator: ",").compactMap { part -> DraftTopping? in
+    /// Ghép 1 dòng đơn với thực đơn: theo MÃ size trước (món đổi tên vẫn ghép được); backend cũ chưa trả mã thì
+    /// mới theo tên như trước 09/12/2026.
+    private static func ghepMon(_ ct: ChiTietHoaDonResponseDto, thucDon: [SanPhamDto]) -> (sp: SanPhamDto, bt: SanPhamBienTheDto)? {
+        if let ma = ct.sanPhamBienTheId?.lowercased() {
+            for sp in thucDon {
+                if let bt = sp.bienThe.first(where: { $0.id.lowercased() == ma }) { return (sp, bt) }
+            }
+        }
+        guard let sp = thucDon.first(where: { $0.ten == ct.tenSanPham }),
+              let bt = sp.bienThe.first(where: { $0.tenBienThe == ct.tenBienThe })
+                ?? sp.bienThe.first(where: { $0.macDinh }) ?? sp.bienThe.first
+        else { return nil }
+        return (sp, bt)
+    }
+
+    /// Topping của dòng theo MÃ (không bao giờ bỏ): tên/giá theo thực đơn hiện tại — backend cũng tính lại giá
+    /// topping theo thực đơn khi lưu (HoaDonChiTietService.AddAsync); topping đã ngừng bán thì giữ tên/giá lúc bán.
+    private static func ghepTopping(_ tps: [ChiTietToppingDongDto], catalog: [ToppingDto]) -> [DraftTopping] {
+        tps.compactMap { t -> DraftTopping? in
+            guard let ma = t.id, let sl = t.soLuong, sl > 0 else { return nil }
+            let tp = catalog.first { $0.id.lowercased() == ma.lowercased() }
+            return DraftTopping(toppingId: tp?.id ?? ma, ten: tp?.ten ?? t.ten ?? "", gia: tp?.gia ?? t.gia ?? 0, soLuong: sl)
+        }
+    }
+
+    /// toppingText dạng "Trân châu, Thạch x2" (BuildToppingText Desktop) — parse lại theo tên để khớp toppingId
+    /// trong catalog hiện tại. Chỉ dùng khi backend cũ chưa trả `toppingDtos`. Trả kèm tên KHÔNG ghép được.
+    private func parseToppingText(_ text: String?, catalog: [ToppingDto]) -> ([DraftTopping], [String]) {
+        guard let text, !text.isEmpty else { return ([], []) }
+        var thieu: [String] = []
+        let ds = text.split(separator: ",").compactMap { part -> DraftTopping? in
             let trimmed = part.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { return nil }
             var name = trimmed
@@ -750,9 +782,13 @@ struct HoaDonEditFormView: View {
                 name = String(trimmed[trimmed.startIndex..<range.lowerBound])
                 qty = Int(trimmed[range].trimmingCharacters(in: CharacterSet(charactersIn: " x"))) ?? 1
             }
-            guard let top = catalog.first(where: { $0.ten == name }) else { return nil }
+            guard let top = catalog.first(where: { $0.ten == name }) else {
+                thieu.append(name)
+                return nil
+            }
             return DraftTopping(toppingId: top.id, ten: top.ten, gia: top.gia, soLuong: qty)
         }
+        return (ds, thieu)
     }
 
     private func scheduleKhachSearch(_ q: String) {
@@ -892,6 +928,11 @@ struct HoaDonEditFormView: View {
 
     private func save() async {
         guard !items.isEmpty else { errorMessage = "Chưa có món nào."; return }
+        // Phần không ghép được với thực đơn không nằm trong `items` — lưu là backend xoá mất (ghi đè toàn bộ chi tiết).
+        guard unmatchedNames.isEmpty else {
+            errorMessage = "Đơn có món/topping không ghép được với thực đơn — sửa đơn này trên máy quầy."
+            return
+        }
         if phanLoai == "Tại Chỗ" && tenBan.trimmingCharacters(in: .whitespaces).isEmpty {
             errorMessage = "Đơn tại chỗ phải chọn bàn trước khi lưu."
             return

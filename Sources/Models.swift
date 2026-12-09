@@ -105,6 +105,20 @@ struct ChiTietHoaDonResponseDto: Decodable, Identifiable {
     let donGia: Double
     let noteText: String?
     let toppingText: String?
+    /// Mã size (SanPhamBienThe) của dòng — màn Sửa đơn ghép thực đơn theo MÃ, không theo tên: món đổi tên
+    /// ("Trà Olong Trân Châu Olong" → "Trà Olong Trân Châu", 11/2026) vẫn ghép được.
+    var sanPhamBienTheId: String? = nil
+    /// Topping của dòng kèm mã (ChiTietHoaDonDto.ToppingDtos) — ghép theo mã: topping đổi tên (Kem Flan → Bánh
+    /// Plan 24/11, Topping Khác → Topping Yêu Cầu 07/12/2026) không còn bị rơi khi sửa đơn. nil = backend cũ.
+    var toppingDtos: [ChiTietToppingDongDto]? = nil
+}
+
+/// 1 topping trên 1 dòng món của chi tiết đơn (ChiTietHoaDonDto.ToppingDtos): mã topping + tên/giá lúc bán.
+struct ChiTietToppingDongDto: Decodable {
+    var id: String? = nil
+    var ten: String? = nil
+    var gia: Double? = nil
+    var soLuong: Int? = nil
 }
 
 /// Thiết bị khách đang đăng nhập app khách — GET /api/KhachHang/{id}/thiet-bi-app (mới nhất trước).
