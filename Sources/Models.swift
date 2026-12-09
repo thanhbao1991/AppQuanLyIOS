@@ -141,6 +141,8 @@ struct KhachHangThietBiAppDto: Decodable {
 struct KhachHangXuAppDto: Decodable {
     let xuTichLuy: Double
     let xuHienTai: Double
+    /// 09/12/2026 (chủ quán): khách đã đăng ký tài khoản app → không cho nhân viên dùng Xu hộ (ẩn công tắc). Backend cũ = nil.
+    var coTaiKhoanApp: Bool? = nil
 }
 
 struct HoaDonPaymentBriefDto: Decodable, Identifiable {

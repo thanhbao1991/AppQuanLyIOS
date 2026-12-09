@@ -692,8 +692,9 @@ struct HoaDonDetailView: View {
 
     /// Số Xu trừ được cho đơn này (0 = không hiện nút): đơn còn tiền, có khách, khách còn Xu, không phải đơn
     /// App/Mua hộ (khách của đơn là shipper — backend cũng chặn). Xu thiếu thì trừ hết Xu, còn lại thu F1/F4.
+    /// 09/12/2026: khách đã có tài khoản app thì khách tự dùng Xu trên app — không hiện công tắc (backend cũng chặn).
     private func soXuDungDuoc(_ d: HoaDonDetailDto) -> Double {
-        guard let xu = xuApp, xu.xuHienTai > 0, d.conLai > 0, d.khachHangId?.isEmpty == false,
+        guard let xu = xuApp, xu.xuHienTai > 0, xu.coTaiKhoanApp != true, d.conLai > 0, d.khachHangId?.isEmpty == false,
               d.phanLoai != "App", d.phanLoai != "Mh" else { return 0 }
         return min(d.conLai, xu.xuHienTai)
     }
