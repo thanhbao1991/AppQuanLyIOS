@@ -701,8 +701,22 @@ private struct HoaDonRowView: View {
             return (item.isBank == true) ? "Chuyển khoản" : "Tiền mặt"
         }
         if !(item.ngayNo?.isEmpty ?? true) { return "Ghi nợ" }
+        // 09/12/2026 chủ quán: chưa thoát mà đã trả một phần (thường là Xu trừ lúc đặt app) → số âm phần
+        // còn thiếu + các khoản đã trả, vd "−25.600 + 1.400 Xu tặng" — trước chỉ "Chưa thoát" nên Xu tặng
+        // ở footer không thấy trên thẻ nào.
+        if !laChoXacNhan, let tm = item.tienMatThu, let ck = item.chuyenKhoanThu, let xu = item.xuThu,
+           tm + ck + xu > 0 {
+            let tang = min(item.xuQuanTang ?? 0, xu)
+            let daTra = [(tm, "TM"), (ck, "CK"), (xu - tang, "Xu nạp"), (tang, "Xu tặng")]
+                .filter { $0.0 > 0 }
+                .map { "\(Self.so($0.0)) \($0.1)" }
+            return (["−" + Self.so(item.conLai)] + daTra).joined(separator: " + ")
+        }
         return laChoXacNhan ? "Chờ xác nhận" : "Chưa thoát"
     }
+
+    /// 25600 → "25.600" (bỏ "đ").
+    private static func so(_ v: Double) -> String { String(HoaDonFormatting.money(v).dropLast()) }
 
     private var statusColor: Color {
         if item.conLai <= 0.0 { return (item.isBank == true) ? .brandPrimary : .successColor }
@@ -795,7 +809,7 @@ private struct HoaDonRowView: View {
                             Image(systemName: AppIcon.tuDong).font(.caption2)
                         }
                         Text(statusText).font(.caption2.bold())
-                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .foregroundColor(.white)
                     .padding(.horizontal, 8).padding(.vertical, 2)
