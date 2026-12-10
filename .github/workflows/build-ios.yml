@@ -19,6 +19,11 @@ on:
         type: string
         default: macos-latest
 
+# Kiem toan 10/12/2026: repo public + job cam chung chi ky/khoa App Store Connect -> GITHUB_TOKEN chi doc;
+# action ben thu ba ghim theo commit SHA (tag co the bi doi ruot, kieu vu tj-actions 3/2025).
+permissions:
+  contents: read
+
 jobs:
   test:
     # Job riêng, chạy trên simulator (không -sdk iphoneos như job build) — build cho thiết bị thật
@@ -33,7 +38,7 @@ jobs:
       # COMPILE duoc symbol do (phat hien 2026-10-04: job nay fail "has no member
       # 'scrollEdgeEffectStyle'" du da #available, vi thieu buoc chon Xcode nay).
       - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@v1
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: latest-stable
 
@@ -73,7 +78,7 @@ jobs:
 
       # Xem comment o job "test" phia tren - can SDK iOS 26 de compile scrollEdgeEffectStyle.
       - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@v1
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: latest-stable
 
@@ -142,7 +147,7 @@ jobs:
       # mac dinh chi co Xcode 16.4 (iOS 18.5 SDK), bi tu choi loi 409 "SDK version issue" khi upload.
       # Chon ban Xcode moi nhat da co san tren runner (khong tai moi, chi chon trong cac ban cai san).
       - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@v1
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: latest-stable
 
