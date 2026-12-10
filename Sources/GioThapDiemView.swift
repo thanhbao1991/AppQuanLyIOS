@@ -119,8 +119,8 @@ struct GioThapDiemView: View {
     }
 
     private func load() async {
-        async let gioTask = APIClient.shared.getPhanBoDonTheoGio(soNgay: 30)
-        async let thuTask = APIClient.shared.getPhanBoDoanhThuTheoThu(soNgay: 30)
+        async let gioTask = APIClient.shared.getPhanBoDonTheoGio(soNgay: 30, boGioVang: true)
+        async let thuTask = APIClient.shared.getPhanBoDoanhThuTheoThu(soNgay: 30, boGioVang: true)
         async let configTask = APIClient.shared.getGamificationConfig()
         (itemsGio, itemsThu, config) = await (gioTask, thuTask, configTask)
         loading = false
@@ -142,15 +142,17 @@ struct GioVangKhachTomTat: View {
                         SoLon(giaTri: "\(gio.batDau)h–\(gio.ketThuc)h",
                               moTa: (ketQua.thu.isEmpty ? "Khung giờ vắng nhất" :
                                 "Vắng nhất tuần: " + ketQua.thu.sorted().compactMap { tenThuTrongTuan[$0] }.joined(separator: ", "))
-                                + " · 30 ngày gần đây")
+                                + " · 30 ngày, không tính đơn Giờ Vàng")
+                        // Trục giờ dạng CHỮ (mỗi giờ 1 cột, nhãn nằm giữa cột) — 11/12/2026: trục số cũ kéo từ 0h và nhãn
+                        // lệch sang phải, cột cam 16h/17h nằm ngay trên chữ "15h" → đọc nhầm khung vắng là 15h–17h.
                         Chart(ketQua.items) { d in
-                            BarMark(x: .value("Giờ", d.gio), y: .value("Doanh thu", d.doanhThu))
+                            BarMark(x: .value("Giờ", "\(d.gio)h"), y: .value("Doanh thu", d.doanhThu))
                                 .foregroundStyle(d.gio >= gio.batDau && d.gio < gio.ketThuc ? Color.orange : Color.brandPrimary.opacity(0.35))
                                 .cornerRadius(2)
                         }
                         .chartXAxis {
-                            AxisMarks(values: .stride(by: 3)) { v in
-                                AxisValueLabel { if let x = v.as(Int.self) { Text("\(x)h") } }
+                            AxisMarks(values: ketQua.items.map(\.gio).filter { $0 % 3 == 0 }.map { "\($0)h" }) { _ in
+                                AxisValueLabel()
                             }
                         }
                         .chartYAxis {
@@ -172,8 +174,8 @@ struct GioVangKhachTomTat: View {
     }
 
     private func load() async {
-        async let gioTask = APIClient.shared.getPhanBoDonTheoGio(soNgay: 30)
-        async let thuTask = APIClient.shared.getPhanBoDoanhThuTheoThu(soNgay: 30)
+        async let gioTask = APIClient.shared.getPhanBoDonTheoGio(soNgay: 30, boGioVang: true)
+        async let thuTask = APIClient.shared.getPhanBoDoanhThuTheoThu(soNgay: 30, boGioVang: true)
         async let configTask = APIClient.shared.getGamificationConfig()
         let (gio, thu, config) = await (gioTask, thuTask, configTask)
         let mo = config?.gioMoCua ?? 0, dong = config?.gioDongCua ?? 24

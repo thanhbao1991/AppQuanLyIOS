@@ -994,15 +994,16 @@ actor APIClient {
 
     /// Phân bố đơn theo giờ trong ngày, cộng dồn `soNgay` ngày gần đây — dùng cho GioThapDiemView
     /// (nhận ra khung giờ vắng khách trước khi cấu hình voucher KhungGioThapDiem).
-    func getPhanBoDonTheoGio(soNgay: Int = 30) async -> [PhanBoDonTheoGioItemDto] {
-        let req = makeRequest("/api/ThongKe/phan-bo-don-theo-gio?soNgay=\(soNgay)")
+    /// boGioVang = true: bỏ đơn đã dùng voucher Giờ Vàng (11/12/2026) — cùng số liệu backend dùng để tự dời Giờ Vàng.
+    func getPhanBoDonTheoGio(soNgay: Int = 30, boGioVang: Bool = false) async -> [PhanBoDonTheoGioItemDto] {
+        let req = makeRequest("/api/ThongKe/phan-bo-don-theo-gio?soNgay=\(soNgay)&boGioVang=\(boGioVang)")
         let (data, _) = await send(req)
         guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[PhanBoDonTheoGioItemDto]>.self, from: data), env.isSuccess else { return [] }
         return env.data ?? []
     }
 
-    func getPhanBoDoanhThuTheoThu(soNgay: Int = 30) async -> [PhanBoDoanhThuTheoThuItemDto] {
-        let req = makeRequest("/api/ThongKe/phan-bo-doanh-thu-theo-thu?soNgay=\(soNgay)")
+    func getPhanBoDoanhThuTheoThu(soNgay: Int = 30, boGioVang: Bool = false) async -> [PhanBoDoanhThuTheoThuItemDto] {
+        let req = makeRequest("/api/ThongKe/phan-bo-doanh-thu-theo-thu?soNgay=\(soNgay)&boGioVang=\(boGioVang)")
         let (data, _) = await send(req)
         guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[PhanBoDoanhThuTheoThuItemDto]>.self, from: data), env.isSuccess else { return [] }
         return env.data ?? []
