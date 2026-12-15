@@ -356,10 +356,38 @@ actor APIClient {
         return env.data ?? []
     }
 
-    func getTaiKhoan() async -> [TaiKhoanDto] {
+    func getTaiKhoan() async -> [TaiKhoanDto] { await getTaiKhoanOrNil() ?? [] }
+
+    /// nil = tải LỖI (màn Đổi mật khẩu báo lỗi + nút thử lại, không hiện "không có tài khoản").
+    func getTaiKhoanOrNil() async -> [TaiKhoanDto]? {
         let (data, _) = await send(makeRequest("/api/TaiKhoan"))
-        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[TaiKhoanDto]>.self, from: data), env.isSuccess else { return [] }
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[TaiKhoanDto]>.self, from: data), env.isSuccess else { return nil }
         return env.data ?? []
+    }
+
+    /// Menu > Đổi mật khẩu (16/12/2026) — PUT /api/TaiKhoan/{id}. Backend chỉ cho Admin (khác → 403) và thu hồi MỌI phiên
+    /// của tài khoản đó ngay, kể cả phiên đang gọi nếu đổi chính mình. PUT ghi đè cả TenHienThi/VaiTro/IsActive nên gửi
+    /// lại đúng giá trị vừa đọc; đọc thiếu vai trò thì DỪNG — gửi rỗng là xoá mất quyền của tài khoản.
+    func doiMatKhau(_ tk: TaiKhoanDto, matKhauMoi: String) async -> ActionResult {
+        guard let vaiTro = tk.vaiTro, !vaiTro.isEmpty else {
+            return ActionResult(success: false, message: "Không đọc được vai trò của tài khoản \(tk.tenDangNhap) nên chưa đổi (tránh làm mất quyền). Thoát ra vào lại rồi thử.")
+        }
+        let body = TaiKhoanDoiMatKhauRequest(id: tk.id, ten: tk.tenHienThiHoacDangNhap, tenDangNhap: tk.tenDangNhap,
+                                             tenHienThi: tk.tenHienThi, vaiTro: vaiTro, isActive: tk.isActive,
+                                             matKhau: matKhauMoi)
+        let (data, http) = await send(makeRequest("/api/TaiKhoan/\(tk.id)", method: "PUT", body: jsonBody(body)))
+        if http?.statusCode == 403 {
+            return ActionResult(success: false, message: "Chỉ tài khoản admin đổi được mật khẩu. Chạm tên tài khoản ở Menu để chuyển sang admin rồi thử lại.")
+        }
+        guard let data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return ActionResult(success: false, message: "Mất kết nối máy chủ, chưa chắc đã đổi được. Bấm đổi lại lần nữa.")
+        }
+        if let ok = obj["isSuccess"] as? Bool {
+            return ActionResult(success: ok, message: obj["message"] as? String)
+        }
+        // 400 kiểm tra dữ liệu (ProblemDetails: title + errors) — không có isSuccess.
+        let chiTiet = (obj["errors"] as? [String: [String]])?.values.flatMap { $0 }.joined(separator: " ")
+        return ActionResult(success: false, message: chiTiet ?? (obj["title"] as? String) ?? "Máy chủ từ chối (mã \(http?.statusCode ?? 0)).")
     }
 
     /// Công cụ "Giá nguyên liệu gần đây" (Menu > Công cụ) — N lần mua gần nhất của 1 nguyên liệu.

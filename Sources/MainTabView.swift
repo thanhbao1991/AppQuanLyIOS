@@ -497,6 +497,11 @@ private struct MoreMenuView: View {
                     } label: {
                         MenuLabel("Thiết bị đăng nhập", "iphone")
                     }
+                    NavigationLink {
+                        DoiMatKhauView()
+                    } label: {
+                        MenuLabel("Đổi mật khẩu", "key")
+                    }
                     Button {
                         Task { await syncContacts() }
                     } label: {

@@ -59,6 +59,17 @@ struct ContentView: View {
             PushNotifications.requestAndRegister()
             Task { await ThongBaoBadge.shared.refresh() }
         }
+        // Đổi mật khẩu chính tài khoản đang dùng: phiên mới cùng tài khoản — chỉ nối lại SignalR + gắn push/bộ đàm vào
+        // phiên mới (push bỏ qua phiên đã thu hồi), giữ nguyên màn đang xem.
+        .onReceive(NotificationCenter.default.publisher(for: .phienLamMoi)) { _ in
+            Task {
+                await SignalRClient.shared.stop()
+                await SignalRClient.shared.start { entity, action, id, voice in
+                    EntityChangeBus.shared.post(entity, action, id, voice: voice)
+                }
+            }
+            PushNotifications.requestAndRegister()
+        }
         .onChange(of: isLoggedIn) { loggedIn in
             if loggedIn {
                 Task { await SignalRClient.shared.start { entity, action, id, voice in

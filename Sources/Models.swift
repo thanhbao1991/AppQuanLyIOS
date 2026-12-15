@@ -423,17 +423,31 @@ struct ChiTieuHangNgayBulkCreateRequest: Encodable {
     let items: [ChiTieuHangNgayBulkItemRequest]
 }
 
-/// GET /api/TaiKhoan — chỉ lấy field cần cho combobox chọn tài khoản.
+/// GET /api/TaiKhoan — chỉ lấy field cần cho combobox chọn tài khoản + màn Đổi mật khẩu.
 struct TaiKhoanDto: Decodable, Identifiable {
     let id: String
     let tenDangNhap: String
     let tenHienThi: String?
     let isActive: Bool
+    /// Admin | NhanVien | Shipper — màn Đổi mật khẩu gửi lại nguyên giá trị (PUT ghi đè cả vai trò).
+    let vaiTro: String?
 
     var tenHienThiHoacDangNhap: String {
         if let t = tenHienThi, !t.isEmpty { return t }
         return tenDangNhap
     }
+}
+
+/// PUT /api/TaiKhoan/{id} của màn Đổi mật khẩu. Backend (TaiKhoanService.UpdateAsync) ghi đè TenHienThi/VaiTro/IsActive
+/// bằng giá trị gửi lên → gửi lại ĐÚNG giá trị vừa đọc ở danh sách; `ten` chỉ để qua kiểm tra bắt buộc của DTO.
+struct TaiKhoanDoiMatKhauRequest: Encodable {
+    let id: String
+    let ten: String
+    let tenDangNhap: String
+    let tenHienThi: String?
+    let vaiTro: String
+    let isActive: Bool
+    let matKhau: String
 }
 
 struct NguyenLieuBanHangDto: Decodable, Identifiable {

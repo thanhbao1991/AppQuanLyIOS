@@ -7,6 +7,9 @@ extension Notification.Name {
     // Bắn khi đổi nhanh tài khoản ở Menu (Prefs đã chứa token tài khoản mới) — ContentView dựng lại
     // MainTabView + nối lại SignalR/push bằng token mới.
     static let accountSwitched = Notification.Name("accountSwitched")
+    // Bắn khi máy này vừa đổi mật khẩu CHÍNH tài khoản đang dùng (DoiMatKhauView): phiên cũ bị thu hồi, Prefs đã chứa
+    // phiên mới CÙNG tài khoản — ContentView nối lại SignalR + đăng ký lại push/bộ đàm, không dựng lại màn hình.
+    static let phienLamMoi = Notification.Name("phienLamMoi")
 }
 
 /// Host app THẬT được khởi động khi chạy unit test (bundle test được "inject" vào app để
