@@ -135,7 +135,9 @@ final class NhaGeofence: NSObject, ObservableObject, CLLocationManagerDelegate {
         if Date().timeIntervalSince1970 - truoc < Self.nghiGiay { return }
 
         // Xin thêm thời gian nền để kịp gọi backend (app vừa được đánh thức, chỉ có vài giây).
-        var tacVu = UIBackgroundTaskIdentifier.invalid
+        // nonisolated(unsafe): khối hết giờ (Sendable) phải đọc mã tác vụ được gán SAU khi tạo khối. An toàn vì cả 3 chỗ
+        // đọc/ghi đều trên main thread (CLLocationManager báo về main, UIKit gọi khối hết giờ trên main).
+        nonisolated(unsafe) var tacVu = UIBackgroundTaskIdentifier.invalid
         tacVu = UIApplication.shared.beginBackgroundTask(withName: "nha-bat-cong-tac") {
             UIApplication.shared.endBackgroundTask(tacVu)
         }

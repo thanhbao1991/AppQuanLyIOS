@@ -126,7 +126,8 @@ jobs:
           BUILD_TIME=$(date -u +%Y%m%d%H%M%S)
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${SHORT_SHA}" Sources/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_TIME}" Sources/Info.plist
-          # Extension phải cùng CFBundleVersion với app (Xcode cảnh báo; job testflight đã làm vậy).
+          # Extension phải cùng phiên bản với app (Xcode cảnh báo; job testflight giữ cả hai "1.0" + số build chạy).
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${SHORT_SHA}" ThongBaoExt/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_TIME}" ThongBaoExt/Info.plist
 
       - name: Build unsigned .app

@@ -37,9 +37,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     // Silent push (backend vừa sinh âm báo tên khách mới) → tải file về Library/Sounds.
-    // nonisolated: userInfo ([AnyHashable: Any]) không Sendable, chạy ngoài main actor thì không phải chuyển nó qua
-    // ranh giới actor (Swift 6 báo lỗi). TtsSoundSync.sync() là @MainActor nên tự về main thread.
-    nonisolated func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+    // nonisolated(nonsending): SDK iOS 26 khai báo hàm này chạy theo ngữ cảnh của bên gọi — viết đúng như vậy thì
+    // userInfo ([AnyHashable: Any], không Sendable) không phải chuyển qua ranh giới actor (Swift 6 báo lỗi cả bản
+    // main actor lẫn bản nonisolated thường, Xcode 26.3). TtsSoundSync.sync() là @MainActor nên tự về main thread.
+    nonisolated(nonsending) func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
         guard userInfo["ttsSync"] != nil else { return .noData }
         await TtsSoundSync.sync()
         return .newData
