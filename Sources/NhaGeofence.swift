@@ -135,13 +135,13 @@ final class NhaGeofence: NSObject, ObservableObject, CLLocationManagerDelegate {
         if Date().timeIntervalSince1970 - truoc < Self.nghiGiay { return }
 
         // Xin thêm thời gian nền để kịp gọi backend (app vừa được đánh thức, chỉ có vài giây).
-        // nonisolated(unsafe): khối hết giờ (Sendable) phải đọc mã tác vụ được gán SAU khi tạo khối. An toàn vì cả 3 chỗ
-        // đọc/ghi đều trên main thread (CLLocationManager báo về main, UIKit gọi khối hết giờ trên main).
-        nonisolated(unsafe) var tacVu = UIBackgroundTaskIdentifier.invalid
-        tacVu = UIApplication.shared.beginBackgroundTask(withName: "nha-bat-cong-tac") {
-            UIApplication.shared.endBackgroundTask(tacVu)
+        // Khối hết giờ (Sendable) phải đọc mã tác vụ được gán SAU khi tạo khối → giữ mã trong hộp MaTacVuNen thay vì
+        // bắt biến var (Swift 6 báo lỗi "mutated after capture by sendable closure").
+        let tacVu = MaTacVuNen()
+        tacVu.ma = UIApplication.shared.beginBackgroundTask(withName: "nha-bat-cong-tac") {
+            UIApplication.shared.endBackgroundTask(tacVu.ma)
         }
-        let maTacVu = tacVu // Task chạy song song: dùng bản sao cố định, không đọc biến var (lỗi ở Swift 6)
+        let maTacVu = tacVu.ma // Task chạy song song: dùng bản sao cố định
         Task {
             var kq = await APIClient.shared.dieuKhienCongTac(deviceId: Self.deviceId, ma: Self.maNut, bat: true)
             if !kq.success {
@@ -167,4 +167,10 @@ final class NhaGeofence: NSObject, ObservableObject, CLLocationManagerDelegate {
         nd.sound = .default
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "nha-bat-cong-tac", content: nd, trigger: nil))
     }
+}
+
+/// Hộp giữ mã tác vụ nền cho khối hết giờ của beginBackgroundTask (15/12/2026). Mọi chỗ đọc/ghi đều trên main thread
+/// (CLLocationManager báo về main, UIKit gọi khối hết giờ trên main) nên @unchecked Sendable không sai.
+private final class MaTacVuNen: @unchecked Sendable {
+    var ma = UIBackgroundTaskIdentifier.invalid
 }
