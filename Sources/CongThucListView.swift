@@ -491,7 +491,7 @@ private struct CongThucEditSheet: View {
     }
 }
 
-extension UUID: Identifiable {
+extension UUID: @retroactive Identifiable {
     public var id: UUID { self }
 }
 

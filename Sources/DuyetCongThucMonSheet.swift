@@ -379,7 +379,7 @@ func duyetCongThucMonSheet(mon: MonDuyetCongThuc, model: DuyetCongThucSizeModel)
         .first
     let cots = [CongThucSizeSheet.Cot(ten: "Size Chuẩn", bienTheId: chuanBienThe?.id, congThucId: mon.congThucChuanId, canDuyet: false)]
         + mon.sizes.map { CongThucSizeSheet.Cot(ten: $0.tenBienThe, bienTheId: $0.sanPhamBienTheId, congThucId: $0.congThucId, canDuyet: true) }
-    var sheet = CongThucSizeSheet(tenSanPham: mon.tenSanPham, cots: cots, dinhLuongAll: model.dinhLuongAll,
+    let sheet = CongThucSizeSheet(tenSanPham: mon.tenSanPham, cots: cots, dinhLuongAll: model.dinhLuongAll,
                                   allNguyenLieu: model.allNguyenLieu, dienSanTuCotDau: true,
                                   onSaved: { _ = await model.load() })
     return sheet

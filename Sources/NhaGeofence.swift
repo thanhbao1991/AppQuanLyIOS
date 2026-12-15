@@ -139,6 +139,7 @@ final class NhaGeofence: NSObject, ObservableObject, CLLocationManagerDelegate {
         tacVu = UIApplication.shared.beginBackgroundTask(withName: "nha-bat-cong-tac") {
             UIApplication.shared.endBackgroundTask(tacVu)
         }
+        let maTacVu = tacVu // Task chạy song song: dùng bản sao cố định, không đọc biến var (lỗi ở Swift 6)
         Task {
             var kq = await APIClient.shared.dieuKhienCongTac(deviceId: Self.deviceId, ma: Self.maNut, bat: true)
             if !kq.success {
@@ -147,7 +148,7 @@ final class NhaGeofence: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
             if kq.success { self.defaults.set(Date().timeIntervalSince1970, forKey: Key.lanCuoi) }
             await Self.baoNguoiDung(thanhCong: kq.success, loi: kq.message)
-            await MainActor.run { UIApplication.shared.endBackgroundTask(tacVu) }
+            await MainActor.run { UIApplication.shared.endBackgroundTask(maTacVu) }
         }
     }
 

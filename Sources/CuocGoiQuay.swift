@@ -365,7 +365,7 @@ final class CuocGoiQuay: NSObject {
         let cfg = RTCAudioSessionConfiguration.webRTC()
         cfg.category = AVAudioSession.Category.playAndRecord.rawValue
         cfg.mode = AVAudioSession.Mode.voiceChat.rawValue
-        cfg.categoryOptions = [.allowBluetooth]
+        cfg.categoryOptions = [.allowBluetoothHFP]
         try? rtc.setConfiguration(cfg)
         rtc.unlockForConfiguration()
     }
@@ -603,8 +603,10 @@ final class BoDamHub {
                     await MainActor.run {
                         self.daNoi = true
                         self.henPing?.invalidate()
-                        self.henPing = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
-                            self?.ws?.send(.string("{\"type\":6}\u{1e}")) { _ in }
+                        // Ping bám đúng kết nối vừa bắt tay (không bám self — BoDamHub không Sendable). Nối lại thì
+                        // hẹn ping cũ bị huỷ ở trên, kết nối mới có hẹn mới.
+                        self.henPing = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak ws = self.ws] _ in
+                            ws?.send(.string("{\"type\":6}\u{1e}")) { _ in }
                         }
                         self.onNoi?()
                     }

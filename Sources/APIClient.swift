@@ -114,7 +114,7 @@ actor APIClient {
 
     private func doRefresh(_ refreshToken: String) async -> String? {
         let req = makeRequest("/api/auth/refresh", method: "POST",
-                               body: jsonBody(RefreshRequest(refreshToken: refreshToken, thietBi: deviceName(), nenTang: "iOS", thietBiId: deviceId())),
+                               body: jsonBody(RefreshRequest(refreshToken: refreshToken, thietBi: await deviceName(), nenTang: "iOS", thietBiId: await deviceId())),
                                authorized: false)
         let (data, http) = await send(req, allowRefresh: false)
         guard let data, http?.statusCode == 200,
@@ -126,7 +126,7 @@ actor APIClient {
 
     func login(taiKhoan: String, matKhau: String) async -> LoginResult {
         let req = makeRequest("/api/auth/login", method: "POST",
-                               body: jsonBody(LoginRequest(taiKhoan: taiKhoan, matKhau: matKhau, thietBi: deviceName(), nenTang: "iOS", thietBiId: deviceId())),
+                               body: jsonBody(LoginRequest(taiKhoan: taiKhoan, matKhau: matKhau, thietBi: await deviceName(), nenTang: "iOS", thietBiId: await deviceId())),
                                authorized: false)
         let (data, _) = await send(req, allowRefresh: false)
         guard let data else { return .networkError }
@@ -136,16 +136,17 @@ actor APIClient {
         return .success(resp)
     }
 
-    private func deviceName() -> String {
-        UIDevice.current.name
+    /// UIDevice chỉ đọc trên main actor — APIClient là actor riêng, đọc thẳng là lỗi ở Swift 6 (15/12/2026).
+    private func deviceName() async -> String {
+        await MainActor.run { UIDevice.current.name }
     }
 
     /// Định danh ổn định của máy (khác deviceName() — tên máy do người dùng đặt, dễ trùng nếu 2 máy
     /// cùng chưa đổi tên mặc định "iPhone", từng khiến backend dedupe nhầm 2 máy là 1, thu hồi phiên
     /// lẫn nhau — xem incident_ios_multidevice_same_name_session_kick). identifierForVendor ổn định
     /// qua các lần mở app, chỉ đổi nếu gỡ hết app của cùng vendor.
-    private func deviceId() -> String? {
-        UIDevice.current.identifierForVendor?.uuidString
+    private func deviceId() async -> String? {
+        await MainActor.run { UIDevice.current.identifierForVendor?.uuidString }
     }
 
     // Danh sách/gỡ thiết bị đăng nhập — màn hình "Thiết bị đăng nhập" trong MoreMenuView.
