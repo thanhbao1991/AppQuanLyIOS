@@ -1,8 +1,7 @@
 name: Build unsigned iOS IPA
 
-# Build chạy trên macOS runner của GitHub (không cần Mac thật) — output là .ipa CHƯA KÝ.
-# Ký + cài thật làm ở máy Windows bằng Sideloadly (dùng Apple ID cá nhân), KHÔNG ký trong CI
-# để khỏi phải nhét Apple ID/2FA vào secrets.
+# Build chạy trên macOS runner của GitHub (không cần Mac thật). Push thường: unit test + build .ipa CHƯA KÝ để kiểm
+# code. workflow_dispatch release=true: ký thật + đẩy TestFlight (job testflight). Sideloadly đã bỏ từ 10/2026.
 on:
   push:
     branches: [main]
@@ -13,37 +12,56 @@ on:
         type: boolean
         default: false
       runner:
-        # 24/11/2026: máy macOS arm64 của GitHub quá tải ("not acquired by Runner... capacity"), job testflight
-        # xếp hàng 15 phút rồi bị huỷ → cho chọn máy khác (vd macos-15-intel) như AppDatHangIOS.
-        description: "Máy chạy job testflight (macos-latest | macos-15-intel | macos-26)"
+        # 24/11/2026: máy macOS arm64 của GitHub quá tải ("not acquired by Runner... capacity"), job xếp hàng 15 phút
+        # rồi bị huỷ. 15/12/2026: lượt push 11/12 (966a8f6) cũng chết vì vậy, không build được → MỌI job mặc định
+        # macos-15-intel như AppDatHangIOS (push thường không có input nên luôn dùng mặc định).
+        description: "Máy chạy các job (macos-15-intel | macos-15 | macos-26)"
         type: string
-        default: macos-latest
+        default: macos-15-intel
 
 # Kiem toan 10/12/2026: repo public + job cam chung chi ky/khoa App Store Connect -> GITHUB_TOKEN chi doc;
 # action ben thu ba ghim theo commit SHA (tag co the bi doi ruot, kieu vu tj-actions 3/2025).
 permissions:
   contents: read
 
+# 15/12/2026: XcodeGen bản dựng sẵn từ release GitHub + kiểm SHA-256, thay `brew install xcodegen` — cố định phiên bản,
+# không phụ thuộc Homebrew (thôi dựng sẵn cho máy Intel), job testflight cầm khoá ký không chạy mã tải về chưa kiểm.
+# Đổi bản thì đổi cả mã băm (shasum -a 256 xcodegen.zip). Cùng bản với AppDatHangIOS.
+env:
+  XCODEGEN_VERSION: "2.49.0"
+  XCODEGEN_SHA256: "ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53"
+
 jobs:
   test:
     # Job riêng, chạy trên simulator (không -sdk iphoneos như job build) — build cho thiết bị thật
     # không code-sign được thì cũng không chạy test được (XCTest cần app thật thực thi, không chỉ
     # build). Test target thêm 2026-09-06, xem Tests/ — trước đó app này không có test nào.
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # macos-15 mac dinh chi co Xcode 16.4 (iOS 18.5 SDK) - khong co cac API chi tu iOS 26
       # (vd scrollEdgeEffectStyle). Code gate runtime qua #available nhung van can SDK moi de
       # COMPILE duoc symbol do (phat hien 2026-10-04: job nay fail "has no member
       # 'scrollEdgeEffectStyle'" du da #available, vi thieu buoc chon Xcode nay).
-      - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-        with:
-          xcode-version: latest-stable
+      # 15/12/2026: chon Xcode_26.x moi nhat bang lenh (bo action setup-xcode "latest-stable"): runner co Xcode 27
+      # thi KHONG tu nhay len SDK moi (vu SDK 26 lam app vang tren iOS cu 10/2026). Len 27: doi mau Xcode_26.* o 3 job.
+      - name: Select Xcode 26 (newest on runner)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_26.*.app | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -72,18 +90,27 @@ jobs:
   build:
     # macos-14 chỉ có Xcode 15.4 sẵn — xcodegen bản mới ghi project file format 77 (Xcode 16+),
     # Xcode 15.4 không mở được ("future Xcode project file format"). macos-15 có Xcode 16 mặc định.
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Xem comment o job "test" phia tren - can SDK iOS 26 de compile scrollEdgeEffectStyle.
-      - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-        with:
-          xcode-version: latest-stable
+      - name: Select Xcode 26 (newest on runner)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_26.*.app | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -99,6 +126,8 @@ jobs:
           BUILD_TIME=$(date -u +%Y%m%d%H%M%S)
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${SHORT_SHA}" Sources/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_TIME}" Sources/Info.plist
+          # Extension phải cùng CFBundleVersion với app (Xcode cảnh báo; job testflight đã làm vậy).
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_TIME}" ThongBaoExt/Info.plist
 
       - name: Build unsigned .app
         run: |
@@ -122,7 +151,7 @@ jobs:
           cp -r "$APP_PATH" Payload/
           zip -r AppMobileIOS-unsigned.ipa Payload
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: AppMobileIOS-unsigned-ipa
           path: AppMobileIOS-unsigned.ipa
@@ -139,20 +168,29 @@ jobs:
   # copy từ AppDatHangIOS — xem memory project_appdathangios_testflight_ci.
   testflight:
     if: ${{ inputs.release }}
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # App Store Connect tu 10/2026 bat buoc build bang iOS 26 SDK tro len (Xcode 26+) - macos-15
       # mac dinh chi co Xcode 16.4 (iOS 18.5 SDK), bi tu choi loi 409 "SDK version issue" khi upload.
       # Chon ban Xcode moi nhat da co san tren runner (khong tai moi, chi chon trong cac ban cai san).
-      - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-        with:
-          xcode-version: latest-stable
+      - name: Select Xcode 26 (newest on runner)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_26.*.app | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -258,8 +296,11 @@ jobs:
           mkdir -p ~/.appstoreconnect/private_keys
           echo -n "$ASC_KEY_BASE64" | base64 --decode -o ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           IPA_PATH=$(find build/export -maxdepth 1 -iname "*.ipa" | head -1)
+          set -o pipefail
           xcrun altool --upload-app -f "$IPA_PATH" -t ios \
-            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee altool.log
+          # altool (Xcode 26) có thể thoát mã 0 dù tải lên thất bại — tự bắt, không thì job báo xanh giả (như AppDatHangIOS).
+          if grep -q "UPLOAD FAILED" altool.log; then echo "altool tải lên thất bại"; exit 1; fi
 
       - name: Clean up keychain
         if: always()
