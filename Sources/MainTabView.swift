@@ -492,15 +492,12 @@ private struct MoreMenuView: View {
                         }
                         .disabled(isSwitchingAccount)
                     }
+                    // Gộp "Thiết bị đăng nhập" + "Đổi mật khẩu" (16/12/2026): tài khoản → máy đang đăng nhập, ngắt kết
+                    // nối, đổi mật khẩu.
                     NavigationLink {
-                        DeviceSessionsView()
+                        TaiKhoanQuanLyView()
                     } label: {
-                        MenuLabel("Thiết bị đăng nhập", "iphone")
-                    }
-                    NavigationLink {
-                        DoiMatKhauView()
-                    } label: {
-                        MenuLabel("Đổi mật khẩu", "key")
+                        MenuLabel("Quản lý tài khoản", "person.badge.key")
                     }
                     Button {
                         Task { await syncContacts() }

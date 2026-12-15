@@ -46,6 +46,10 @@ struct PhienDangNhapDto: Decodable, Identifiable {
     let ngayTao: String
     let hetHan: String
     let laThietBiHienTai: Bool
+    /// Backend từ 16/12/2026 — màn Quản lý tài khoản nhóm phiên theo đây (backend cũ không có thì khớp tenTaiKhoan).
+    let taiKhoanId: String?
+    /// UTC — lần cuối máy làm mới đăng nhập (≈ lần cuối dùng app, lệch tối đa ~1 giờ). Backend cũ không có.
+    let lanCuoiHoatDong: String?
 }
 
 // ---- Hoá đơn ----

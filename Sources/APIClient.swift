@@ -365,7 +365,16 @@ actor APIClient {
         return env.data ?? []
     }
 
-    /// Menu > Đổi mật khẩu (16/12/2026) — PUT /api/TaiKhoan/{id}. Backend chỉ cho Admin (khác → 403) và thu hồi MỌI phiên
+    /// Màn Quản lý tài khoản: id (chữ thường) các tài khoản còn mật khẩu dễ đoán. CHỈ Admin; nil = không biết (lỗi mạng,
+    /// không phải admin, backend chưa có) → màn hình không hiện trạng thái mật khẩu.
+    func getMatKhauDeDoanOrNil() async -> Set<String>? {
+        let (data, http) = await send(makeRequest("/api/TaiKhoan/mat-khau-de-doan"))
+        guard http?.statusCode == 200, let data,
+              let env = try? JSONDecoder().decode(ApiEnvelope<[String]>.self, from: data), env.isSuccess else { return nil }
+        return Set((env.data ?? []).map { $0.lowercased() })
+    }
+
+    /// Màn Đổi mật khẩu (16/12/2026) — PUT /api/TaiKhoan/{id}. Backend chỉ cho Admin (khác → 403) và thu hồi MỌI phiên
     /// của tài khoản đó ngay, kể cả phiên đang gọi nếu đổi chính mình. PUT ghi đè cả TenHienThi/VaiTro/IsActive nên gửi
     /// lại đúng giá trị vừa đọc; đọc thiếu vai trò thì DỪNG — gửi rỗng là xoá mất quyền của tài khoản.
     func doiMatKhau(_ tk: TaiKhoanDto, matKhauMoi: String) async -> ActionResult {
