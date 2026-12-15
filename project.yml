@@ -1,8 +1,5 @@
 name: AppMobileIOS
 packages:
-  libvpx:
-    url: https://github.com/ronnyf/libvpx.git
-    branch: release/webrtc
   WebRTC:
     url: https://github.com/stasel/WebRTC.git
     exactVersion: 155.0.0
@@ -24,8 +21,6 @@ targets:
       - path: Sources
       - path: Assets.xcassets
     dependencies:
-      - package: libvpx
-        product: libvpx
       - package: WebRTC
         product: WebRTC
       - package: MapLibre
