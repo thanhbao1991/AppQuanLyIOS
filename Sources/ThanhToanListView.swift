@@ -163,8 +163,7 @@ struct ThanhToanListView: View {
 
                 Divider()
                 // 17/12/2026 chủ quán: 1 hàng chật, số bị cắt "1.991…" → hàng trên: số giao dịch + tổng;
-                // hàng dưới: các chip trải hết chiều ngang. Tiền mặt/chuyển khoản ghi đủ số (đối chiếu két),
-                // Xu nạp/tặng viết tắt "k".
+                // hàng dưới: các chip trải hết chiều ngang, viết tắt "k" hết (chủ quán 18/12) — tổng bên trên vẫn đủ số.
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("\(filteredItems.count) giao dịch")
@@ -174,8 +173,8 @@ struct ThanhToanListView: View {
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
                     HStack(spacing: 12) {
-                        footerChip(AppIcon.tienMat, HoaDonFormatting.money(totalTienMat), .successColor)
-                        footerChip(AppIcon.chuyenKhoan, HoaDonFormatting.money(totalChuyenKhoan), .brandPrimary)
+                        footerChip(AppIcon.tienMat, HoaDonFormatting.moneyShort(totalTienMat), .successColor)
+                        footerChip(AppIcon.chuyenKhoan, HoaDonFormatting.moneyShort(totalChuyenKhoan), .brandPrimary)
                         if totalXuNap > 0 {
                             footerChip(AppIcon.viXu, "Nạp " + HoaDonFormatting.moneyShort(totalXuNap), .orange)
                         }
