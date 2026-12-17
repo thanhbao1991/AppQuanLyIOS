@@ -29,6 +29,7 @@ enum LoaiDiaDanh {
         "thoi-trang": Kieu(icon: "tshirt.fill", mau: hex(0xA16207)),
         "the-thao": Kieu(icon: "sportscourt.fill", mau: hex(0x16A34A)),
         "nha-sach": Kieu(icon: "book.fill", mau: hex(0x9333EA)),
+        "xe-may": Kieu(icon: "scooter", mau: hex(0x4338CA)),
         "khac": Kieu(icon: "mappin", mau: hex(0x4B5563)),
     ]
 
@@ -47,7 +48,7 @@ enum LoaiDiaDanh {
     private static let danhSachMau: [(String, String, String)] = [
         ("Công an", "cong-an", "Công an "), ("UBND", "ubnd", "UBND "), ("Cây xăng", "xang", "Cây xăng "),
         ("Chợ", "cho", "Chợ "), ("Trường học", "truong", "Trường "), ("Bệnh viện / Trạm y tế", "y-te", ""),
-        ("Nhà thờ / Chùa", "ton-giao", ""), ("Ngân hàng", "ngan-hang", ""), ("Sân / Công viên", "the-thao", ""), ("Nhà sách", "nha-sach", "Nhà sách "),
+        ("Nhà thờ / Chùa", "ton-giao", ""), ("Ngân hàng", "ngan-hang", ""), ("Sân / Công viên", "the-thao", ""), ("Nhà sách", "nha-sach", "Nhà sách "), ("Xe máy", "xe-may", "Xe máy "), ("Phòng khám", "y-te", "Phòng khám "),
         ("Bách Hoá Xanh", "sieu-thi", "Bách Hoá Xanh"), ("WinMart", "sieu-thi", "WinMart+"),
         ("Thế Giới Di Động", "dien-thoai", "Thế Giới Di Động"), ("FPT Shop", "dien-thoai", "FPT Shop"),
         ("Viettel Store", "dien-thoai", "Viettel Store"), ("Điện Máy Xanh", "dien-may", "Điện Máy Xanh"),
