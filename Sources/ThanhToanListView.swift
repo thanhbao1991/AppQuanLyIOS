@@ -162,27 +162,28 @@ struct ThanhToanListView: View {
                 }
 
                 Divider()
-                HStack(alignment: .center, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
+                // 17/12/2026 chủ quán: 1 hàng chật, số bị cắt "1.991…" → hàng trên: số giao dịch + tổng;
+                // hàng dưới: các chip trải hết chiều ngang. Tiền mặt/chuyển khoản ghi đủ số (đối chiếu két),
+                // Xu nạp/tặng viết tắt "k".
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
                         Text("\(filteredItems.count) giao dịch")
                             .font(.caption).foregroundColor(.textMuted)
-                        // Có thêm chip Xu thì 3 chip + tổng không vừa 1 hàng — chữ co lại chứ không bẻ
-                        // "1.057.000đ" xuống 2 dòng.
-                        HStack(spacing: 8) {
-                            footerChip(AppIcon.tienMat, HoaDonFormatting.money(totalTienMat), .successColor)
-                            footerChip(AppIcon.chuyenKhoan, HoaDonFormatting.money(totalChuyenKhoan), .brandPrimary)
-                            if totalXuNap > 0 {
-                                footerChip(AppIcon.viXu, "Nạp " + HoaDonFormatting.money(totalXuNap), .orange)
-                            }
-                            if totalXuTang > 0 {
-                                footerChip("gift.fill", "Tặng " + HoaDonFormatting.money(totalXuTang), .pinkColor)
-                            }
-                        }
+                        Spacer(minLength: 8)
+                        Text(totalText).font(.title3.bold())
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    Spacer(minLength: 8)
-                    Text(totalText).font(.title3.bold())
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .layoutPriority(1)
+                    HStack(spacing: 12) {
+                        footerChip(AppIcon.tienMat, HoaDonFormatting.money(totalTienMat), .successColor)
+                        footerChip(AppIcon.chuyenKhoan, HoaDonFormatting.money(totalChuyenKhoan), .brandPrimary)
+                        if totalXuNap > 0 {
+                            footerChip(AppIcon.viXu, "Nạp " + HoaDonFormatting.moneyShort(totalXuNap), .orange)
+                        }
+                        if totalXuTang > 0 {
+                            footerChip("gift.fill", "Tặng " + HoaDonFormatting.moneyShort(totalXuTang), .pinkColor)
+                        }
+                        Spacer(minLength: 0)
+                    }
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
@@ -209,7 +210,8 @@ struct ThanhToanListView: View {
             Image(systemName: emoji).font(.caption).foregroundColor(color)
             Text(text).font(.caption.weight(.semibold)).foregroundColor(color)
         }
-        .lineLimit(1).minimumScaleFactor(0.6)
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private func load() async {
