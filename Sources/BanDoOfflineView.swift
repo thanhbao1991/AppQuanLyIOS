@@ -126,14 +126,17 @@ struct BanDoOfflineView: View {
                             titleVisibility: .visible, presenting: m.diaDanhChon) { d in
             Button("Sửa") {
                 m.diaDanhChon = nil
-                m.diaDanhNhap = DiaDanhNhap(id: d.id, toaDo: d.toaDo, ten: d.ten, loai: d.loai)
+                m.diaDanhNhap = DiaDanhNhap(id: d.id, toaDo: d.toaDo, ten: d.ten, loai: d.loai,
+                                            soNha: d.soNha, tenDuong: d.tenDuong)
             }
             Button("Xoá địa danh này", role: .destructive) { Task { await m.xoaDiaDanh(d.id) } }
             Button("Đóng", role: .cancel) { m.diaDanhChon = nil }
+        } message: { d in
+            Text(d.diaChi.isEmpty ? "Chưa có địa chỉ" : d.diaChi)
         }
         .sheet(item: $m.diaDanhNhap) { n in
-            ThemDiaDanhSheet(nhap: n, viTri: m.viTri) { ten, loai, toaDo in
-                Task { await m.luuDiaDanh(id: n.id, ten: ten, loai: loai, toaDo: toaDo) }
+            ThemDiaDanhSheet(nhap: n, viTri: m.viTri) { ten, loai, soNha, tenDuong, toaDo in
+                Task { await m.luuDiaDanh(id: n.id, ten: ten, loai: loai, soNha: soNha, tenDuong: tenDuong, toaDo: toaDo) }
             }
         }
         .sheet(item: $m.nhomKhachChon) { nhom in
@@ -386,6 +389,8 @@ struct DiaDanhNhap: Identifiable {
     let toaDo: CLLocationCoordinate2D
     let ten: String
     let loai: String?
+    var soNha = ""
+    var tenDuong = ""
 }
 
 /// Địa danh gán tay vừa chạm.
@@ -394,6 +399,9 @@ struct DiaDanhDaChon {
     let ten: String
     let loai: String
     let toaDo: CLLocationCoordinate2D
+    var soNha = ""
+    var tenDuong = ""
+    var diaChi: String { [soNha, tenDuong].filter { !$0.isEmpty }.joined(separator: " ") }
 }
 
 /// Các khách cùng 1 toạ độ (gom ~1m) vừa chạm.
@@ -868,10 +876,11 @@ final class BanDoOfflineModel: ObservableObject {
     // MARK: Địa danh
 
     @MainActor
-    func luuDiaDanh(id: String?, ten: String, loai: String, toaDo: CLLocationCoordinate2D) async {
+    func luuDiaDanh(id: String?, ten: String, loai: String, soNha: String, tenDuong: String,
+                    toaDo: CLLocationCoordinate2D) async {
         diaDanhNhap = nil
         let r = await APIClient.shared.luuDiaDanhBanDo(LuuDiaDanhBanDoRequest(
-            id: id, ten: ten, loai: loai, lat: toaDo.latitude, long: toaDo.longitude))
+            id: id, ten: ten, loai: loai, lat: toaDo.latitude, long: toaDo.longitude, soNha: soNha, tenDuong: tenDuong))
         thongBao = r.message ?? (r.success ? "Đã lưu." : "Lưu thất bại.")
         if r.success { await taiLaiTen() }
     }
@@ -1295,7 +1304,9 @@ private struct BanDoMapLibreView: UIViewRepresentable {
                let dd = map.visibleFeatures(in: vung, styleLayerIdentifiers: ["dd-tay"]).first,
                let id = dd.attribute(forKey: "id") as? String {
                 m.diaDanhChon = DiaDanhDaChon(id: id, ten: (dd.attribute(forKey: "n") as? String) ?? "",
-                                              loai: (dd.attribute(forKey: "l") as? String) ?? "khac", toaDo: dd.coordinate)
+                                              loai: (dd.attribute(forKey: "l") as? String) ?? "khac", toaDo: dd.coordinate,
+                                              soNha: (dd.attribute(forKey: "sn") as? String) ?? "",
+                                              tenDuong: (dd.attribute(forKey: "td") as? String) ?? "")
                 return
             }
             // Chạm chấm khách → thẻ khách (nhiều người cùng chỗ → danh sách). Gần chạm nhất thắng.
@@ -1480,7 +1491,7 @@ private let styleJSON = #"""
      "paint": {"text-color": "#3F3F46", "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
     {"id": "dd-tay", "type": "symbol", "source": "ten", "minzoom": 12.5, "filter": ["==", ["get", "g"], "dd"],
      "layout": {"icon-image": ["concat", "dd-", ["get", "l"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 12.5, 0.7, 16, 1],
-                "text-field": ["step", ["zoom"], "", 14.5, ["get", "n"]], "text-font": ["Noto Sans Bold"], "text-size": 10.5,
+                "text-field": ["step", ["zoom"], "", 14.5, ["get", "n"], 17, ["format", ["get", "n"], {}, ["case", ["has", "dc"], ["concat", "\n", ["get", "dc"]], ""], {"font-scale": 0.85, "text-font": ["literal", ["Noto Sans Regular"]]}]], "text-font": ["Noto Sans Bold"], "text-size": 10.5,
                 "text-offset": [0, 1.25], "text-anchor": "top", "text-max-width": 9, "text-optional": true},
      "paint": {"text-color": "#27272A", "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
     {"id": "doithu", "type": "circle", "source": "doithu",

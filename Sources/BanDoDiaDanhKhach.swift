@@ -89,11 +89,14 @@ enum LoaiDiaDanh {
 struct ThemDiaDanhSheet: View {
     let nhap: DiaDanhNhap
     @ObservedObject var viTri: ViTriHienTai
-    let onLuu: (_ ten: String, _ loai: String, _ toaDo: CLLocationCoordinate2D) -> Void
+    /// soNha/tenDuong: "" = xoá (18/12/2026 — địa chỉ hiện dưới tên + làm mốc tra toạ độ địa chỉ khách).
+    let onLuu: (_ ten: String, _ loai: String, _ soNha: String, _ tenDuong: String, _ toaDo: CLLocationCoordinate2D) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var ten = ""
     @State private var loai = "khac"
+    @State private var soNha = ""
+    @State private var tenDuong = ""
     @State private var mauChon: String?
     @State private var dungViTriDangDung = false
 
@@ -115,6 +118,18 @@ struct ThemDiaDanhSheet: View {
                     TextField("VD: Công an xã Ea Phê", text: $ten)
                 }
                 Section {
+                    HStack {
+                        TextField("Số nhà", text: $soNha)
+                            .frame(width: 90)
+                        Divider()
+                        TextField("Tên đường", text: $tenDuong)
+                    }
+                } header: {
+                    Text("Địa chỉ")
+                } footer: {
+                    Text("Hiện dưới tên khi phóng to bản đồ. Có số nhà thì dùng làm mốc để định vị địa chỉ khách trên cùng đường.")
+                }
+                Section {
                     Toggle("Dùng vị trí tôi đang đứng", isOn: $dungViTriDangDung)
                         .tint(.brandPrimary)
                         .disabled(viTri.hienTai == nil)
@@ -131,7 +146,8 @@ struct ThemDiaDanhSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Lưu") {
                         let toaDo = dungViTriDangDung ? (viTri.hienTai?.coordinate ?? nhap.toaDo) : nhap.toaDo
-                        onLuu(ten.trimmingCharacters(in: .whitespaces), loai, toaDo)
+                        onLuu(ten.trimmingCharacters(in: .whitespaces), loai,
+                              soNha.trimmingCharacters(in: .whitespaces), tenDuong.trimmingCharacters(in: .whitespaces), toaDo)
                         dismiss()
                     }
                     .bold()
@@ -141,6 +157,8 @@ struct ThemDiaDanhSheet: View {
             .onAppear {
                 ten = nhap.ten
                 loai = nhap.loai ?? "khac"
+                soNha = nhap.soNha
+                tenDuong = nhap.tenDuong
                 mauChon = LoaiDiaDanh.mauNhanh.first { $0.loai == loai && (!$0.ten.isEmpty && nhap.ten.hasPrefix($0.ten.trimmingCharacters(in: .whitespaces))) }?.id
             }
         }

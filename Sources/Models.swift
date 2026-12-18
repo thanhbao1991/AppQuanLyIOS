@@ -705,6 +705,9 @@ struct LuuDiaDanhBanDoRequest: Encodable {
     var loai: String
     var lat: Double
     var long: Double
+    /// 18/12/2026 — "" = xoá; server bản cũ bỏ qua.
+    var soNha: String
+    var tenDuong: String
 }
 
 /// Lớp tên đường trên Bản đồ khách hàng — GET /api/Map/ten-duong. `diem` là các cặp [lat, lng]:
