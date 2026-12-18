@@ -114,6 +114,8 @@ struct TroLyView: View {
     @State private var daXuLy: [CanhBaoHeThong] = []
     @State private var xemDaXuLy = false
     @State private var moCanhBao: Set<String> = []
+    /// Việc vừa được chạm 2 lần để sao chép — hiện "Đã sao chép" ~1,5 giây.
+    @State private var daSaoChep: String?
     /// Dòng tồn kho đang được sửa nhanh (bấm vào dòng trong thẻ tình trạng hoặc câu trả lời).
     @State private var suaTon: TroLyTraLoi.Dong?
     @State private var soDuAi: AiBalanceDto?
@@ -239,7 +241,11 @@ struct TroLyView: View {
                 if let nd = cb.noiDung, !nd.isEmpty {
                     Text(nd).font(.caption).foregroundColor(.textMuted).lineLimit(mo ? nil : 2)
                 }
-                Text(Self.dongPhu(cb)).font(.caption2).foregroundColor(.textMuted)
+                if daSaoChep == cb.id {
+                    Label("Đã sao chép", systemImage: "doc.on.doc").font(.caption2).foregroundColor(.green)
+                } else {
+                    Text(Self.dongPhu(cb)).font(.caption2).foregroundColor(.textMuted)
+                }
 
                 // Việc gom "Duyệt tên gửi Zalo" (30/10/2026): mở ra là danh sách khách, mỗi khách 2 nút.
                 if mo, cb.loai == "TenZalo", !cb.daXuLy {
@@ -266,6 +272,8 @@ struct TroLyView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
+            // Chạm 2 lần = sao chép cả việc (tiêu đề, nội dung, chi tiết nếu có) để gửi Claude (user 18/12/2026).
+            .onTapGesture(count: 2) { saoChep(cb) }
             .onTapGesture {
                 khongHieuUng {
                     if mo { moCanhBao.remove(cb.id) } else { moCanhBao.insert(cb.id) }
@@ -273,6 +281,20 @@ struct TroLyView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private func saoChep(_ cb: CanhBaoHeThong) {
+        var dong = [cb.tieuDe]
+        if let nd = cb.noiDung, !nd.isEmpty { dong.append(nd) }
+        dong.append(Self.dongPhu(cb))
+        if let ct = cb.chiTiet, !ct.isEmpty { dong.append("\n" + ct) }
+        UIPasteboard.general.string = dong.joined(separator: "\n")
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        daSaoChep = cb.id
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if daSaoChep == cb.id { daSaoChep = nil }
+        }
     }
 
     /// Tick/bỏ tick — đổi trên màn ngay, lỗi mạng thì trả lại như cũ.
