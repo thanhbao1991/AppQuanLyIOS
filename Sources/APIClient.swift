@@ -1103,6 +1103,11 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    func luuToaDoKhach(_ body: LuuToaDoKhachRequest) async -> ActionResult {
+        let req = makeRequest("/api/Map/toa-do-khach", method: "PUT", body: jsonBody(body))
+        return await executeAction(req)
+    }
+
     func luuDiaDanhBanDo(_ body: LuuDiaDanhBanDoRequest) async -> ActionResult {
         let req = makeRequest("/api/Map/ban-do/dia-danh", method: "PUT", body: jsonBody(body))
         return await executeAction(req)

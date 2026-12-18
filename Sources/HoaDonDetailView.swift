@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 import UIKit
 
 private struct PhotoTarget: Identifiable { let id: String }
@@ -16,6 +17,8 @@ struct HoaDonDetailView: View {
     @ObservedObject private var nhanVienGiao = NhanVienGiaoStore.shared
     @State private var pendingAction: PendingAction?
     @State private var copiedFeedback = false
+    /// "Đã lưu vị trí" / đang lấy GPS — hiện ngay dưới địa chỉ (chạm địa chỉ → lưu GPS máy vào địa chỉ khách, 19/12/2026).
+    @State private var toaDoTrangThai: String?
     @State private var linkCopiedFeedback = false
     /// Máy khách đang dùng app khách (thay chỗ mã QR cũ ở thẻ khách, 14/11/2026) — rỗng = chưa cài/chưa đăng nhập.
     @State private var thietBiApp: [KhachHangThietBiAppDto] = []
@@ -122,6 +125,8 @@ struct HoaDonDetailView: View {
         /// Trả bằng Xu: số Xu sẽ trừ (đã tính min(còn lại, Xu hiện có)) + tên khách để xác nhận đúng người.
         case xu(soXu: Double, ten: String, conThu: Double, khongHoanDuoc: Bool)
         case hoanXu(soXu: Double, ten: String, conThu: Double)
+        /// Đứng tại nhà khách: lưu GPS máy vào địa chỉ này của khách (app khách + shipper dùng lại).
+        case toaDo(diaChi: String, khachHangId: String)
 
         var id: String {
             switch self {
@@ -135,6 +140,7 @@ struct HoaDonDetailView: View {
             case .ship(let name): return "ship-\(name)"
             case .xu: return "xu"
             case .hoanXu: return "hoanXu"
+            case .toaDo: return "toaDo"
             }
         }
 
@@ -148,6 +154,8 @@ struct HoaDonDetailView: View {
             case .doiPhuongThuc: return "Đổi phương thức thanh toán?"
             case .doiPhanLoai: return "Đổi phân loại đơn?"
             case .ship(let name): return "Gán shipper \(name)?"
+            case .toaDo(let diaChi, _):
+                return "Lưu vị trí hiện tại của máy làm chỗ giao cho \"\(diaChi)\"? Chỉ bấm khi đang đứng tại nhà khách."
             case .xu(let soXu, let ten, let conThu, let khongHoanDuoc):
                 var cau = "Trừ \(HoaDonDetailView.soXu(soXu)) Xu trong ví của \(ten)?"
                 if conThu > 0 { cau += " Còn \(HoaDonFormatting.money(conThu)) thu sau." }
@@ -165,6 +173,7 @@ struct HoaDonDetailView: View {
             case .rollback: return "Hoàn tác"
             case .ship: return "Xác nhận"
             case .xu: return "Trừ Xu"
+            case .toaDo: return "Lưu vị trí"
             case .hoanXu: return "Hoàn Xu"
             default: return "Xác nhận"
             }
@@ -192,7 +201,7 @@ struct HoaDonDetailView: View {
                             Text(d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : (d.tenBan.map { "Bàn \($0)" } ?? "Khách lẻ"))
                                 .font(.title3.bold())
                             if let sdt = d.soDienThoaiText, !sdt.isEmpty { phoneRow(sdt) }
-                            if let dc = d.diaChiText, !dc.isEmpty { iconRow("mappin.and.ellipse", dc) }
+                            if let dc = d.diaChiText, !dc.isEmpty { diaChiRow(dc, d) }
                         }
                         Spacer()
                         if d.khachHangId?.isEmpty == false, thietBiApp.first != nil || xuApp != nil {
@@ -763,6 +772,52 @@ struct HoaDonDetailView: View {
         String(HoaDonFormatting.money(v).dropLast())
     }
 
+    /// Địa chỉ: chạm → hỏi lưu GPS máy vào địa chỉ khách (đơn có khách). Đơn khách lẻ thì chỉ hiện chữ.
+    @ViewBuilder
+    private func diaChiRow(_ dc: String, _ d: HoaDonDetailDto) -> some View {
+        if let kh = d.khachHangId, !kh.isEmpty {
+            Button {
+                pendingAction = .toaDo(diaChi: dc, khachHangId: kh)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    iconRow("mappin.and.ellipse", dc)
+                    if let toaDoTrangThai {
+                        Text(toaDoTrangThai).font(.caption).foregroundColor(.brandPrimary).padding(.leading, 22)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(busy)
+        } else {
+            iconRow("mappin.and.ellipse", dc)
+        }
+    }
+
+    private func luuToaDo(diaChi: String, khachHangId: String) async {
+        busy = true
+        defer { busy = false }
+        errorText = nil
+        toaDoTrangThai = "Đang lấy vị trí…"
+        let kq = await ViTriMotLan().lay()
+        guard let l = kq.viTri else {
+            toaDoTrangThai = nil
+            errorText = kq.loi
+            return
+        }
+        let r = await APIClient.shared.luuToaDoKhach(LuuToaDoKhachRequest(
+            khachHangId: khachHangId, diaChi: diaChi,
+            lat: l.coordinate.latitude, long: l.coordinate.longitude))
+        if r.success {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            toaDoTrangThai = "Đã lưu vị trí (sai số ±\(Int(l.horizontalAccuracy.rounded())) m)"
+            onChanged()
+        } else {
+            toaDoTrangThai = nil
+            errorText = r.message ?? "Lưu vị trí thất bại."
+        }
+    }
+
     private func iconRow(_ icon: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: icon).font(.caption).foregroundColor(.textMuted).frame(width: 16)
@@ -798,6 +853,8 @@ struct HoaDonDetailView: View {
             await run { await APIClient.shared.thuXu(hoaDonId: hoaDonId, soXu: soXu) }
         case .hoanXu:
             await run { await APIClient.shared.hoanXu(hoaDonId: hoaDonId) }
+        case .toaDo(let diaChi, let khachHangId):
+            await luuToaDo(diaChi: diaChi, khachHangId: khachHangId)
         }
     }
 

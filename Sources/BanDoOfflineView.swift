@@ -1509,3 +1509,65 @@ private let styleJSON = #"""
   ]
 }
 """#
+
+/// Lấy GPS MỘT lần cho việc lưu chỗ giao của khách: chờ tới khi sai số ≤ 25 m (tối đa 12 giây),
+/// hết giờ thì nhận điểm tốt nhất nếu ≤ 60 m, còn kém hơn thì báo lỗi — tránh lưu vị trí lệch nhà bên.
+@MainActor
+final class ViTriMotLan: NSObject, CLLocationManagerDelegate {
+    private let ql = CLLocationManager()
+    private var tot: CLLocation?
+    private var cho: CheckedContinuation<(viTri: CLLocation?, loi: String?), Never>?
+
+    func lay() async -> (viTri: CLLocation?, loi: String?) {
+        await withCheckedContinuation { c in
+            cho = c
+            ql.delegate = self
+            ql.desiredAccuracy = kCLLocationAccuracyBest
+            switch ql.authorizationStatus {
+            case .denied, .restricted:
+                xong(nil, "Chưa cho phép vị trí — bật trong Cài đặt > ĐENN > Vị trí.")
+                return
+            case .notDetermined: ql.requestWhenInUseAuthorization()
+            default: break
+            }
+            ql.startUpdatingLocation()
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 12_000_000_000)
+                guard let self else { return }
+                if let t = self.tot, t.horizontalAccuracy <= 60 { self.xong(t, nil) }
+                else {
+                    let ss = self.tot.map { " (đang ±\(Int($0.horizontalAccuracy)) m)" } ?? ""
+                    self.xong(nil, "GPS chưa đủ chính xác\(ss) — ra chỗ thoáng rồi thử lại.")
+                }
+            }
+        }
+    }
+
+    private func xong(_ l: CLLocation?, _ loi: String?) {
+        ql.stopUpdatingLocation()
+        guard let c = cho else { return }
+        cho = nil
+        c.resume(returning: (l, loi))
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        Task { @MainActor in
+            for l in locations where l.horizontalAccuracy >= 0 && abs(l.timestamp.timeIntervalSinceNow) < 15 {
+                if self.tot == nil || l.horizontalAccuracy < self.tot!.horizontalAccuracy { self.tot = l }
+            }
+            if let t = self.tot, t.horizontalAccuracy <= 25 { self.xong(t, nil) }
+        }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            switch manager.authorizationStatus {
+            case .denied, .restricted: self.xong(nil, "Chưa cho phép vị trí — bật trong Cài đặt > ĐENN > Vị trí.")
+            case .authorizedWhenInUse, .authorizedAlways: self.ql.startUpdatingLocation()
+            default: break
+            }
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+}

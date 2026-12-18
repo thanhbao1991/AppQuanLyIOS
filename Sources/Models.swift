@@ -699,6 +699,14 @@ struct MapCustomerDto: Codable {
 }
 
 /// Địa danh gán tay trên bản đồ offline (công an, UBND, cây xăng, chuỗi bán lẻ…) — id nil = thêm.
+/// PUT /api/Map/toa-do-khach — GPS máy (đứng tại nhà khách) → địa chỉ khách.
+struct LuuToaDoKhachRequest: Encodable {
+    let khachHangId: String
+    let diaChi: String
+    let lat: Double
+    let long: Double
+}
+
 struct LuuDiaDanhBanDoRequest: Encodable {
     var id: String?
     var ten: String
