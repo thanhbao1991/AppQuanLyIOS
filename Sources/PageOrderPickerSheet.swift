@@ -12,23 +12,38 @@ struct PageOrderPickerSheet: View {
     @State private var hoiThoais: [FbHoiThoaiDto] = []
     @State private var loading = true
     @State private var loadError: String?
+    @State private var dangDocId: String?
+    @State private var docLoi: String?
+    @State private var xemChat: FbHoiThoaiDto?
 
     var body: some View {
         NavigationStack {
             Group {
                 if loading && hoiThoais.isEmpty {
-                    ProgressView("Đang tải tin nhắn Page...")
+                    fullScreenLoading()
                 } else if let loadError, hoiThoais.isEmpty {
-                    VStack(spacing: 12) {
-                        Text(loadError).foregroundColor(.dangerColor).multilineTextAlignment(.center)
-                        Button("Thử lại") { Task { await load() } }
-                    }
-                    .padding()
+                    Text(loadError).foregroundColor(.dangerColor)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if hoiThoais.isEmpty {
+                    Text("Chưa có tin nhắn nào.").foregroundColor(.textMuted)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(hoiThoais) { ht in
-                        NavigationLink(value: ht) { HoiThoaiRow(ht: ht) }
+                        // Giống "Bắt đơn App": bấm 1 khách là AI đọc đoạn chat rồi mở form đơn luôn.
+                        Button { Task { await batDon(ht) } } label: { row(ht) }
+                            .disabled(dangDocId != nil)
+                            .contextMenu {
+                                Button { xemChat = ht } label: { Label("Xem đoạn chat", systemImage: "text.bubble") }
+                            }
+                            .swipeActions(edge: .trailing) {
+                                Button { xemChat = ht } label: { Label("Xem chat", systemImage: "text.bubble") }
+                                    .tint(.brandPrimary)
+                            }
                     }
-                    .listStyle(.plain)
+                    .listStyle(.insetGrouped)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.appNen)
+                    .softScrollEdgeTop()
                     .refreshable { await load() }
                 }
             }
@@ -42,14 +57,58 @@ struct PageOrderPickerSheet: View {
                     Button("Đóng") { dismiss() }
                 }
             }
-            .navigationDestination(for: FbHoiThoaiDto.self) { ht in
-                PageChatView(hoiThoai: ht) { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
-                    dismiss()
-                    onPick(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon)
+            .navigationDestination(isPresented: Binding(get: { xemChat != nil }, set: { if !$0 { xemChat = nil } })) {
+                if let ht = xemChat {
+                    PageChatView(hoiThoai: ht) { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
+                        dismiss()
+                        onPick(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon)
+                    }
                 }
+            }
+            .alert("Không bắt được đơn", isPresented: Binding(get: { docLoi != nil }, set: { if !$0 { docLoi = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(docLoi ?? "")
             }
         }
         .task { await load() }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func row(_ ht: FbHoiThoaiDto) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(ht.tenKhach).font(.subheadline.bold()).lineLimit(1)
+                if ht.daBatDon == true {
+                    Text("Đã bắt đơn")
+                        .font(.caption2.bold())
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.successColor)
+                        .clipShape(Capsule())
+                } else if ht.chuaDoc > 0 {
+                    Circle().fill(Color.dangerColor).frame(width: 8, height: 8)
+                }
+                Spacer()
+                if let tong = ht.tongTienDon, ht.daBatDon == true {
+                    Text(HoaDonFormatting.money(tong)).font(.subheadline.bold()).foregroundColor(.primary)
+                }
+            }
+            if let tin = ht.tinCuoi, !tin.isEmpty {
+                Text(tin).font(.caption).foregroundColor(.textMuted).lineLimit(1)
+            }
+            HStack {
+                Text(PageGio.ngan(ht.thoiGian)).font(.caption2).foregroundColor(.textMuted)
+                Spacer()
+                if let ten = ht.tenKhachHang, !ten.isEmpty {
+                    Text(ten).font(.caption.bold()).foregroundColor(.brandPrimary).lineLimit(1)
+                } else if ht.tinCuoiTuKhach == true {
+                    Text("Chưa trả lời").font(.caption.bold()).foregroundColor(.dangerColor)
+                }
+                if dangDocId == ht.id { ProgressView().scaleEffect(0.7) }
+            }
+        }
     }
 
     private func load() async {
@@ -58,24 +117,52 @@ struct PageOrderPickerSheet: View {
         let (data, loi) = await APIClient.shared.getFbHoiThoai()
         if let data { hoiThoais = data; loadError = nil } else { loadError = loi }
     }
+
+    /// Lấy đoạn chat lượt gần nhất (backend dựng sẵn) → Bắt đơn AI → mở form đơn.
+    private func batDon(_ ht: FbHoiThoaiDto) async {
+        dangDocId = ht.id
+        defer { dangDocId = nil }
+        let (ct, loi) = await APIClient.shared.getFbHoiThoaiChiTiet(id: ht.id)
+        guard let ct, !ct.vanBanChoAi.isEmpty else {
+            docLoi = loi ?? "Đoạn chat trống."
+            return
+        }
+        let (kq, loiAi) = await PageBatDon.doc(ct)
+        guard let kq else {
+            docLoi = loiAi
+            return
+        }
+        dismiss()
+        onPick(kq.items, kq.ghiChu, kq.warnings, kq.tenKhach, kq.sdt, kq.diaChi, kq.khachHangId, kq.chuaChon)
+    }
 }
 
-private struct HoiThoaiRow: View {
-    let ht: FbHoiThoaiDto
+/// Gửi đoạn chat Page cho Bắt đơn AI (HoaDon/parse-order-text, Claude Opus — cùng bộ đọc với "Bắt đơn từ ảnh").
+enum PageBatDon {
+    struct KetQua {
+        let items: [DraftChiTiet]
+        let ghiChu: String
+        let warnings: [String]
+        let tenKhach: String?
+        let sdt: String?
+        let diaChi: String?
+        let khachHangId: String?
+        let chuaChon: [String]
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(ht.tenKhach).font(.headline).lineLimit(1)
-                if ht.chuaDoc > 0 {
-                    Circle().fill(Color.dangerColor).frame(width: 9, height: 9)
-                }
-                Spacer()
-                Text(PageGio.ngan(ht.thoiGian)).font(.caption).foregroundColor(.textMuted)
-            }
-            Text(ht.tinCuoi ?? "").font(.subheadline).foregroundColor(.textMuted).lineLimit(2)
+    static func doc(_ ct: FbHoiThoaiChiTietDto) async -> (KetQua?, String?) {
+        let (result, message) = await APIClient.shared.parseOrderText(ct.vanBanChoAi)
+        guard let result, !result.items.isEmpty else {
+            return (nil, message ?? "AI không thấy món nào trong đoạn chat gần nhất.")
         }
-        .padding(.vertical, 4)
+        let draftItems = result.draftItems
+        if draftItems.isEmpty && result.chuaChon.isEmpty {
+            return (nil, "Không khớp được món nào với thực đơn — thử thêm tay.")
+        }
+        // Khách: ưu tiên khách AI nhận ra, không thì khách nhận qua SĐT trong chat; tên mặc định là tên Facebook.
+        return (KetQua(items: draftItems, ghiChu: result.ghiChu ?? "", warnings: result.canhBaoKhac,
+                       tenKhach: result.tenKhach ?? ct.tenKhach, sdt: result.soDienThoai, diaChi: result.diaChi,
+                       khachHangId: result.khachHangId ?? ct.khachHangId, chuaChon: result.chuaChon), nil)
     }
 }
 
@@ -163,19 +250,12 @@ private struct PageChatView: View {
         dangDoc = true
         docLoi = nil
         defer { dangDoc = false }
-        let (result, message) = await APIClient.shared.parseOrderText(ct.vanBanChoAi)
-        guard let result, !result.items.isEmpty else {
-            docLoi = message ?? "Không đọc được đơn nào trong đoạn chat."
+        let (kq, loi) = await PageBatDon.doc(ct)
+        guard let kq else {
+            docLoi = loi
             return
         }
-        let draftItems = result.draftItems
-        if draftItems.isEmpty && result.chuaChon.isEmpty {
-            docLoi = "Không khớp được món nào với thực đơn — thử thêm tay."
-            return
-        }
-        // Tên khách: ưu tiên khách đã lưu (nhận qua SĐT), không thì tên Facebook.
-        onPick(draftItems, result.ghiChu ?? "", result.canhBaoKhac, result.tenKhach ?? ct.tenKhach,
-               result.soDienThoai, result.diaChi, result.khachHangId ?? ct.khachHangId, result.chuaChon)
+        onPick(kq.items, kq.ghiChu, kq.warnings, kq.tenKhach, kq.sdt, kq.diaChi, kq.khachHangId, kq.chuaChon)
     }
 }
 

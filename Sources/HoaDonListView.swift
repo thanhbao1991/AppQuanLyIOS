@@ -892,10 +892,11 @@ private struct AddHoaDonSheet: View {
                     .buttonBorderShape(.roundedRectangle(radius: 12))
                     .tint(.dangerColor)
 
-                    Button { showImageOrder = true } label: {
+                    // 19/12/2026: đọc thẳng tin nhắn Page Facebook (PageOrderPickerSheet) — khỏi chụp màn hình.
+                    Button { showPageOrder = true } label: {
                         HStack {
-                            Image(systemName: "photo")
-                            Text("Bắt đơn từ ảnh — chat khách đặt món")
+                            Image(systemName: "bubble.left.and.bubble.right")
+                            Text("Bắt đơn từ Page — khách nhắn Facebook")
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
                         }
@@ -904,11 +905,10 @@ private struct AddHoaDonSheet: View {
                     .buttonBorderShape(.roundedRectangle(radius: 12))
                     .tint(.brandPrimary)
 
-                    // 19/12/2026: đọc thẳng tin nhắn Page Facebook (PageOrderPickerSheet) — khỏi chụp màn hình.
-                    Button { showPageOrder = true } label: {
+                    Button { showImageOrder = true } label: {
                         HStack {
-                            Image(systemName: "bubble.left.and.bubble.right")
-                            Text("Bắt đơn từ Page — khách nhắn Facebook")
+                            Image(systemName: "photo")
+                            Text("Bắt đơn từ ảnh — chat khách đặt món")
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
                         }

@@ -341,6 +341,13 @@ struct FbHoiThoaiDto: Decodable, Identifiable, Hashable {
     /// Giờ VN "yyyy-MM-ddTHH:mm:ss".
     let thoiGian: String
     let chuaDoc: Int
+    let tinCuoiTuKhach: Bool?
+    /// Khách đã lưu, nhận qua SĐT khách gõ trong chat.
+    let khachHangId: String?
+    let tenKhachHang: String?
+    /// Khách đã có đơn trong lượt nhắn gần nhất.
+    let daBatDon: Bool?
+    let tongTienDon: Double?
 }
 
 struct FbTinNhanDto: Decodable, Hashable {
