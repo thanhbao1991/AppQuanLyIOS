@@ -383,9 +383,7 @@ struct HoaDonEditFormView: View {
                     infoBadge("Nợ \(HoaDonFormatting.money(info.tongNo))", color: .dangerColor)
                 }
                 Spacer()
-                if let info = khachInfo, !info.duocNhanVoucher {
-                    infoBadge("Không tích điểm", color: .textMuted)
-                }
+                // Bỏ nhãn "Không tích điểm" (19/12): tích điểm quầy đã bỏ 16/12 — backend luôn trả false nên khách nào cũng hiện.
             }
 
             if kh.phones.count > 1 {
