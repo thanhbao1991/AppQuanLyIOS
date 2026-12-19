@@ -895,7 +895,11 @@ private struct AddHoaDonSheet: View {
                     // 19/12/2026: đọc thẳng tin nhắn Page Facebook (PageOrderPickerSheet) — khỏi chụp màn hình.
                     Button { showPageOrder = true } label: {
                         HStack {
-                            Image(systemName: "bubble.left.and.bubble.right")
+                            // Icon app quản lý Page (chủ quán gửi 19/12) — nhân viên nhận ra ngay là tin nhắn Page.
+                            Image("IconPage")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 22, height: 22)
                             Text("Bắt đơn Page — lấy đơn từ FB")
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
