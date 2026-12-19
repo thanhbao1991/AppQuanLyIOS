@@ -82,10 +82,7 @@ struct PageOrderPickerSheet: View {
                 Text(docLoi ?? "")
             }
         }
-        .task {
-            await load()
-            await capNhatDaDocSan()
-        }
+        .task { await load() }
         .onDisappear { docTask?.cancel() }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -161,12 +158,6 @@ struct PageOrderPickerSheet: View {
         if let data { hoiThoais = data; loadError = nil } else { loadError = loi }
     }
 
-    /// Mở danh sách là máy chủ cho AI đọc trước vài khách vừa nhắn (~12 giây) — tải lại nhẹ 1 lần để hiện dấu "AI đã đọc".
-    private func capNhatDaDocSan() async {
-        try? await Task.sleep(nanoseconds: 14_000_000_000)
-        guard !Task.isCancelled, dangDocId == nil else { return }
-        if let data = await APIClient.shared.getFbHoiThoai().data { hoiThoais = data }
-    }
 
     /// Lấy đoạn chat lượt gần nhất (backend dựng sẵn) → Bắt đơn AI → mở form đơn.
     private func batDon(_ ht: FbHoiThoaiDto) async {
