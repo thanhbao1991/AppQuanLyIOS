@@ -896,7 +896,7 @@ private struct AddHoaDonSheet: View {
                     Button { showPageOrder = true } label: {
                         HStack {
                             Image(systemName: "bubble.left.and.bubble.right")
-                            Text("Bắt đơn từ Page — khách nhắn Facebook")
+                            Text("Bắt đơn Page — lấy đơn từ FB")
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
                         }

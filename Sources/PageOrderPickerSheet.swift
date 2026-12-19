@@ -55,7 +55,7 @@ struct PageOrderPickerSheet: View {
                     dangDocOverlay(hoiThoais.first(where: { $0.id == id })?.tenKhach ?? "khách")
                 }
             }
-            .navigationTitle("Bắt đơn từ Page")
+            .navigationTitle("Bắt đơn Page")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Color.brandGradient, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
