@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// "Bắt đơn từ Page" (19/12/2026) — danh sách khách vừa nhắn Page Facebook Đenn Coffee (giống "Bắt đơn App": khách đã
-/// lưu, "Đã bắt đơn" + tổng tiền). Bấm 1 khách: đoạn chat lượt gần nhất (backend dựng sẵn, FacebookPageService) đưa thẳng
-/// vào Bắt đơn AI rồi mở form đơn; vuốt/nhấn giữ để xem đoạn chat trước. Khỏi chụp màn hình Messenger / gõ tay
+/// "Bắt đơn Page" (19/12/2026) — danh sách khách vừa nhắn Page Facebook Đenn Coffee (giống "Bắt đơn App": khách đã
+/// lưu, "Đã bắt đơn" + tổng tiền). Bấm 1 khách: mở NGAY đoạn chat, AI đọc đơn ngầm (chủ quán 19/12 chọn A — nhân viên
+/// đọc chat trong lúc chờ thay vì nhìn vòng xoay); đọc xong nút "Tạo đơn" sáng lên. Khỏi chụp màn hình Messenger / gõ tay
 /// (19/12 khách gọi "sữa chua thốt nốt" bị nhập 2 lần thành "sữa tươi").
 /// Chỉ XEM: Meta chưa duyệt quyền gửi tin, nhân viên vẫn trả lời khách bằng Meta Business Suite.
 struct PageOrderPickerSheet: View {
@@ -13,11 +13,7 @@ struct PageOrderPickerSheet: View {
     @State private var hoiThoais: [FbHoiThoaiDto] = []
     @State private var loading = true
     @State private var loadError: String?
-    @State private var dangDocId: String?
-    @State private var docLoi: String?
     @State private var xemChat: FbHoiThoaiDto?
-    /// Lượt AI đang đọc — đóng màn hình thì huỷ, kẻo đọc xong form đơn tự bật lên khi nhân viên đã làm việc khác.
-    @State private var docTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -32,27 +28,13 @@ struct PageOrderPickerSheet: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(hoiThoais) { ht in
-                        // Giống "Bắt đơn App": bấm 1 khách là AI đọc đoạn chat rồi mở form đơn luôn.
-                        Button { docTask = Task { await batDon(ht) } } label: { row(ht) }
-                            .disabled(dangDocId != nil)
-                            .contextMenu {
-                                Button { xemChat = ht } label: { Label("Xem đoạn chat", systemImage: "text.bubble") }
-                            }
-                            .swipeActions(edge: .trailing) {
-                                Button { xemChat = ht } label: { Label("Xem chat", systemImage: "text.bubble") }
-                                    .tint(.brandPrimary)
-                            }
+                        Button { xemChat = ht } label: { row(ht) }
                     }
                     .listStyle(.insetGrouped)
                     .scrollContentBackground(.hidden)
                     .background(Color.appNen)
                     .softScrollEdgeTop()
                     .refreshable { await load(moi: true) }
-                }
-            }
-            .overlay {
-                if let id = dangDocId {
-                    dangDocOverlay(hoiThoais.first(where: { $0.id == id })?.tenKhach ?? "khách")
                 }
             }
             .navigationTitle("Bắt đơn Page")
@@ -62,54 +44,22 @@ struct PageOrderPickerSheet: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Đóng") {
-                        docTask?.cancel()
-                        dismiss()
-                    }
+                    Button("Đóng") { dismiss() }
                 }
             }
             .navigationDestination(isPresented: Binding(get: { xemChat != nil }, set: { if !$0 { xemChat = nil } })) {
                 if let ht = xemChat {
-                    PageChatView(hoiThoai: ht) { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
+                    // Chưa có đơn cho lượt nhắn này → AI đọc luôn; đã bắt đơn thì để nhân viên tự bấm (khỏi tốn 1 lượt AI).
+                    PageChatView(hoiThoai: ht, tuDongDoc: ht.daBatDon != true) { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
                         dismiss()
                         onPick(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon)
                     }
                 }
             }
-            .alert("Không bắt được đơn", isPresented: Binding(get: { docLoi != nil }, set: { if !$0 { docLoi = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(docLoi ?? "")
-            }
         }
         .task { await load() }
-        .onDisappear { docTask?.cancel() }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-    }
-
-    /// Cùng kiểu "Đang đọc ảnh bằng AI..." của Bắt đơn từ ảnh — AI đọc mất ~10–15 giây, chấm nhỏ trong dòng dễ tưởng treo.
-    private func dangDocOverlay(_ ten: String) -> some View {
-        ZStack {
-            Color.black.opacity(0.25).ignoresSafeArea()
-            VStack(spacing: 14) {
-                ProgressView().controlSize(.large)
-                Text("AI đang đọc tin nhắn của \(ten)…")
-                    .font(.headline)
-                    .multilineTextAlignment(.center)
-                Text("Thường mất 10–15 giây")
-                    .font(.footnote)
-                    .foregroundColor(.textMuted)
-                Button("Huỷ", role: .cancel) {
-                    docTask?.cancel()
-                    dangDocId = nil
-                }
-                .font(.subheadline.weight(.semibold))
-            }
-            .padding(24)
-            .frame(maxWidth: 300)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
     }
 
     private func row(_ ht: FbHoiThoaiDto) -> some View {
@@ -159,20 +109,6 @@ struct PageOrderPickerSheet: View {
     }
 
 
-    /// Lấy đoạn chat lượt gần nhất (backend dựng sẵn) → Bắt đơn AI → mở form đơn.
-    private func batDon(_ ht: FbHoiThoaiDto) async {
-        dangDocId = ht.id
-        // Lượt đã huỷ (Huỷ/Đóng tự xoá trạng thái) không được xoá dangDocId của lượt mới bấm sau đó.
-        defer { if !Task.isCancelled { dangDocId = nil } }
-        let (kq, loiAi) = await PageBatDon.doc(id: ht.id)
-        guard !Task.isCancelled else { return }
-        guard let kq else {
-            docLoi = loiAi
-            return
-        }
-        dismiss()
-        onPick(kq.items, kq.ghiChu, kq.warnings, kq.tenKhach, kq.sdt, kq.diaChi, kq.khachHangId, kq.chuaChon)
-    }
 }
 
 /// Gửi đoạn chat Page cho Bắt đơn AI (HoaDon/parse-order-text, Claude Opus — cùng bộ đọc với "Bắt đơn từ ảnh").
@@ -204,29 +140,36 @@ enum PageBatDon {
     }
 }
 
-/// Đoạn chat 1 khách (chỉ xem) + nút "Tạo đơn" ở đáy.
+/// Đoạn chat 1 khách (chỉ xem) + nút "Tạo đơn" ở đáy. tuDongDoc: AI đọc đơn ngầm ngay khi mở (song song lúc tải chat).
 private struct PageChatView: View {
     let hoiThoai: FbHoiThoaiDto
+    let tuDongDoc: Bool
     let onPick: ([DraftChiTiet], String, [String], String?, String?, String?, String?, [String]) -> Void
 
     @State private var chiTiet: FbHoiThoaiChiTietDto?
     @State private var loadError: String?
     @State private var dangDoc = false
     @State private var docLoi: String?
+    @State private var ketQua: PageBatDon.KetQua?
     @State private var docTask: Task<Void, Never>?
+    @State private var hoiDoiTen = false
+    @State private var dangDoiTen = false
+
+    private var khachHangId: String? { chiTiet?.khachHangId ?? hoiThoai.khachHangId }
+    private var tenHeThong: String? { chiTiet?.tenKhachHang ?? hoiThoai.tenKhachHang }
 
     var body: some View {
         VStack(spacing: 0) {
+            if let ten = tenHeThong {
+                Label("Khách đã lưu: \(ten)", systemImage: "person.crop.circle.badge.checkmark")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundColor(.successColor)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .background(Color.successColor.opacity(0.1))
+            }
             if let chiTiet {
-                if let ten = chiTiet.tenKhachHang {
-                    Label("Khách đã lưu: \(ten)", systemImage: "person.crop.circle.badge.checkmark")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundColor(.successColor)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
-                        .background(Color.successColor.opacity(0.1))
-                }
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 6) {
@@ -238,8 +181,6 @@ private struct PageChatView: View {
                         .padding()
                     }
                     .onAppear { proxy.scrollTo(chiTiet.tinNhans.count - 1, anchor: .bottom) }
-                    // Nút nổi đáy: safeAreaInset + nền đặc (Material chớp khi view re-render — xem HoaDonCreateFormView).
-                    .safeAreaInset(edge: .bottom) { nutTaoDon(chiTiet) }
                 }
             } else if let loadError {
                 Spacer()
@@ -252,25 +193,41 @@ private struct PageChatView: View {
                 Spacer()
             }
         }
+        // Nút nổi đáy: safeAreaInset + nền đặc (Material chớp khi view re-render — xem HoaDonCreateFormView).
+        .safeAreaInset(edge: .bottom) { nutTaoDon }
         .navigationTitle(hoiThoai.tenKhach)
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task {
+            if tuDongDoc { batDauDoc() }   // AI đọc song song lúc tải đoạn chat
+            await load()
+        }
         .onDisappear { docTask?.cancel() }   // quay lại danh sách giữa chừng → bỏ lượt đọc
+        .alert("Đổi tên khách?", isPresented: $hoiDoiTen) {
+            Button("Đổi thành “\(hoiThoai.tenKhach)”") { Task { await doiTen(); guiDon() } }
+            Button("Giữ “\(tenHeThong ?? "")”") { DoiTenPage.daHoi(khachHangId, hoiThoai.tenKhach); guiDon() }
+            Button("Huỷ", role: .cancel) {}
+        } message: {
+            Text("Tên trên hệ thống: \(tenHeThong ?? "")\nTên trên Page: \(hoiThoai.tenKhach)\n\nĐổi tên khách trên hệ thống cho giống tên Page?")
+        }
     }
 
-    private func nutTaoDon(_ chiTiet: FbHoiThoaiChiTietDto) -> some View {
+    private var nutTaoDon: some View {
         VStack(spacing: 6) {
             if let docLoi {
                 Text(docLoi).font(.footnote).foregroundColor(.dangerColor).multilineTextAlignment(.center)
             }
             Button {
-                docTask = Task { await taoDon(chiTiet) }
+                if ketQua != nil { batDauTaoDon() } else { batDauDoc() }
             } label: {
                 Group {
                     if dangDoc {
-                        HStack { ProgressView().tint(.white); Text("AI đang đọc đơn… (~10–15 giây)") }
+                        HStack { ProgressView().tint(.white); Text("AI đang đọc đơn… (~10 giây)") }
+                    } else if dangDoiTen {
+                        HStack { ProgressView().tint(.white); Text("Đang đổi tên khách…") }
+                    } else if let ketQua {
+                        Text("Tạo đơn (\(ketQua.items.count + ketQua.chuaChon.count) món)").fontWeight(.bold)
                     } else {
-                        Text("Tạo đơn từ đoạn chat").fontWeight(.bold)
+                        Text(docLoi == nil ? "Tạo đơn từ đoạn chat" : "Đọc lại").fontWeight(.bold)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -278,7 +235,7 @@ private struct PageChatView: View {
             .buttonStyle(.borderedProminent)
             .tint(.brandPrimary)
             .controlSize(.large)
-            .disabled(dangDoc || chiTiet.vanBanChoAi.isEmpty)
+            .disabled(dangDoc || dangDoiTen || (chiTiet?.vanBanChoAi.isEmpty ?? false))
         }
         .padding()
         .frame(maxWidth: .infinity)
@@ -292,18 +249,66 @@ private struct PageChatView: View {
         if let data { chiTiet = data } else { loadError = loi }
     }
 
-    private func taoDon(_ ct: FbHoiThoaiChiTietDto) async {
+    private func batDauDoc() {
         guard !dangDoc else { return }
+        docTask = Task { await doc() }
+    }
+
+    private func doc() async {
         dangDoc = true
         docLoi = nil
-        defer { dangDoc = false }
-        let (kq, loi) = await PageBatDon.doc(id: ct.id)
+        defer { if !Task.isCancelled { dangDoc = false } }
+        let (kq, loi) = await PageBatDon.doc(id: hoiThoai.id)
         guard !Task.isCancelled else { return }
-        guard let kq else {
-            docLoi = loi
-            return
+        if let kq { ketQua = kq } else { docLoi = loi }
+    }
+
+    /// Chủ quán 19/12: tên khách trên hệ thống khác tên Facebook → hỏi có đổi cho giống không (mỗi cặp tên chỉ hỏi 1 lần;
+    /// chỉ khác dấu thì không hỏi — tên Facebook hay viết không dấu).
+    private func batDauTaoDon() {
+        if DoiTenPage.nenHoi(khachHangId, tenHeThong, hoiThoai.tenKhach) { hoiDoiTen = true } else { guiDon() }
+    }
+
+    private func doiTen() async {
+        guard let id = khachHangId else { return }
+        dangDoiTen = true
+        defer { dangDoiTen = false }
+        guard let kh = await APIClient.shared.getKhachHangById(id) else { docLoi = "Không tải được khách để đổi tên."; return }
+        let moi = KhachHangDto(id: kh.id, ten: hoiThoai.tenKhach, tenHienThi: kh.tenHienThi, soDu: kh.soDu,
+                               duocNhanVoucher: kh.duocNhanVoucher, phones: kh.phones, addresses: kh.addresses,
+                               facebookThreadId: kh.facebookThreadId, nguonKhach: kh.nguonKhach)
+        let r = await APIClient.shared.updateKhachHang(moi)
+        if !r.success { docLoi = r.message ?? "Đổi tên thất bại." }
+    }
+
+    private func guiDon() {
+        guard let kq = ketQua else { return }
+        let ten = khachHangId != nil && !DoiTenPage.khac(tenHeThong, hoiThoai.tenKhach) ? hoiThoai.tenKhach : kq.tenKhach
+        onPick(kq.items, kq.ghiChu, kq.warnings, ten, kq.sdt, kq.diaChi, kq.khachHangId, kq.chuaChon)
+    }
+}
+
+/// Ghi nhớ đã hỏi đổi tên (UserDefaults) — nhân viên chọn "Giữ" thì lần sau cùng khách/cùng tên Page không hỏi lại.
+private enum DoiTenPage {
+    private static func khoa(_ id: String, _ tenPage: String) -> String { "pageGiuTen.\(id).\(tenPage)" }
+
+    static func khac(_ a: String?, _ b: String) -> Bool {
+        let gon = { (s: String) in
+            s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "vi_VN"))
+                .replacingOccurrences(of: "đ", with: "d")
+                .split(separator: " ").joined(separator: " ")
         }
-        onPick(kq.items, kq.ghiChu, kq.warnings, kq.tenKhach, kq.sdt, kq.diaChi, kq.khachHangId, kq.chuaChon)
+        return gon(a ?? "") != gon(b)
+    }
+
+    static func nenHoi(_ id: String?, _ tenHeThong: String?, _ tenPage: String) -> Bool {
+        guard let id, let tenHeThong, !tenPage.isEmpty, khac(tenHeThong, tenPage) else { return false }
+        return !UserDefaults.standard.bool(forKey: khoa(id, tenPage))
+    }
+
+    static func daHoi(_ id: String?, _ tenPage: String) {
+        guard let id else { return }
+        UserDefaults.standard.set(true, forKey: khoa(id, tenPage))
     }
 }
 
