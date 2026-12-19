@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// "Bắt đơn từ Page" (19/12/2026) — chọn khách vừa nhắn Page Facebook Đenn Coffee, xem đoạn chat rồi bấm
-/// "Tạo đơn": đoạn chat lượt gần nhất (backend dựng sẵn, FacebookPageService) đưa thẳng vào Bắt đơn AI —
-/// khỏi chụp màn hình Messenger / gõ tay (19/12 khách gọi "sữa chua thốt nốt" bị nhập 2 lần thành "sữa tươi").
+/// "Bắt đơn từ Page" (19/12/2026) — danh sách khách vừa nhắn Page Facebook Đenn Coffee (giống "Bắt đơn App": khách đã
+/// lưu, "Đã bắt đơn" + tổng tiền). Bấm 1 khách: đoạn chat lượt gần nhất (backend dựng sẵn, FacebookPageService) đưa thẳng
+/// vào Bắt đơn AI rồi mở form đơn; vuốt/nhấn giữ để xem đoạn chat trước. Khỏi chụp màn hình Messenger / gõ tay
+/// (19/12 khách gọi "sữa chua thốt nốt" bị nhập 2 lần thành "sữa tươi").
 /// Chỉ XEM: Meta chưa duyệt quyền gửi tin, nhân viên vẫn trả lời khách bằng Meta Business Suite.
 struct PageOrderPickerSheet: View {
     /// (items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon) — cùng kiểu "Bắt đơn từ ảnh".
@@ -15,6 +16,8 @@ struct PageOrderPickerSheet: View {
     @State private var dangDocId: String?
     @State private var docLoi: String?
     @State private var xemChat: FbHoiThoaiDto?
+    /// Lượt AI đang đọc — đóng màn hình thì huỷ, kẻo đọc xong form đơn tự bật lên khi nhân viên đã làm việc khác.
+    @State private var docTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -30,7 +33,7 @@ struct PageOrderPickerSheet: View {
                 } else {
                     List(hoiThoais) { ht in
                         // Giống "Bắt đơn App": bấm 1 khách là AI đọc đoạn chat rồi mở form đơn luôn.
-                        Button { Task { await batDon(ht) } } label: { row(ht) }
+                        Button { docTask = Task { await batDon(ht) } } label: { row(ht) }
                             .disabled(dangDocId != nil)
                             .contextMenu {
                                 Button { xemChat = ht } label: { Label("Xem đoạn chat", systemImage: "text.bubble") }
@@ -47,6 +50,11 @@ struct PageOrderPickerSheet: View {
                     .refreshable { await load() }
                 }
             }
+            .overlay {
+                if let id = dangDocId {
+                    dangDocOverlay(hoiThoais.first(where: { $0.id == id })?.tenKhach ?? "khách")
+                }
+            }
             .navigationTitle("Bắt đơn từ Page")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Color.brandGradient, for: .navigationBar)
@@ -54,7 +62,10 @@ struct PageOrderPickerSheet: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Đóng") { dismiss() }
+                    Button("Đóng") {
+                        docTask?.cancel()
+                        dismiss()
+                    }
                 }
             }
             .navigationDestination(isPresented: Binding(get: { xemChat != nil }, set: { if !$0 { xemChat = nil } })) {
@@ -72,8 +83,33 @@ struct PageOrderPickerSheet: View {
             }
         }
         .task { await load() }
+        .onDisappear { docTask?.cancel() }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    /// Cùng kiểu "Đang đọc ảnh bằng AI..." của Bắt đơn từ ảnh — AI đọc mất ~10–15 giây, chấm nhỏ trong dòng dễ tưởng treo.
+    private func dangDocOverlay(_ ten: String) -> some View {
+        ZStack {
+            Color.black.opacity(0.25).ignoresSafeArea()
+            VStack(spacing: 14) {
+                ProgressView().controlSize(.large)
+                Text("AI đang đọc tin nhắn của \(ten)…")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                Text("Thường mất 10–15 giây")
+                    .font(.footnote)
+                    .foregroundColor(.textMuted)
+                Button("Huỷ", role: .cancel) {
+                    docTask?.cancel()
+                    dangDocId = nil
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+            .padding(24)
+            .frame(maxWidth: 300)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
     }
 
     private func row(_ ht: FbHoiThoaiDto) -> some View {
@@ -121,13 +157,16 @@ struct PageOrderPickerSheet: View {
     /// Lấy đoạn chat lượt gần nhất (backend dựng sẵn) → Bắt đơn AI → mở form đơn.
     private func batDon(_ ht: FbHoiThoaiDto) async {
         dangDocId = ht.id
-        defer { dangDocId = nil }
+        // Lượt đã huỷ (Huỷ/Đóng tự xoá trạng thái) không được xoá dangDocId của lượt mới bấm sau đó.
+        defer { if !Task.isCancelled { dangDocId = nil } }
         let (ct, loi) = await APIClient.shared.getFbHoiThoaiChiTiet(id: ht.id)
+        guard !Task.isCancelled else { return }
         guard let ct, !ct.vanBanChoAi.isEmpty else {
             docLoi = loi ?? "Đoạn chat trống."
             return
         }
         let (kq, loiAi) = await PageBatDon.doc(ct)
+        guard !Task.isCancelled else { return }
         guard let kq else {
             docLoi = loiAi
             return
@@ -175,6 +214,7 @@ private struct PageChatView: View {
     @State private var loadError: String?
     @State private var dangDoc = false
     @State private var docLoi: String?
+    @State private var docTask: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -199,30 +239,9 @@ private struct PageChatView: View {
                         .padding()
                     }
                     .onAppear { proxy.scrollTo(chiTiet.tinNhans.count - 1, anchor: .bottom) }
+                    // Nút nổi đáy: safeAreaInset + nền đặc (Material chớp khi view re-render — xem HoaDonCreateFormView).
+                    .safeAreaInset(edge: .bottom) { nutTaoDon(chiTiet) }
                 }
-                VStack(spacing: 6) {
-                    if let docLoi {
-                        Text(docLoi).font(.footnote).foregroundColor(.dangerColor).multilineTextAlignment(.center)
-                    }
-                    Button {
-                        Task { await taoDon(chiTiet) }
-                    } label: {
-                        Group {
-                            if dangDoc {
-                                HStack { ProgressView().tint(.white); Text("Đang đọc đơn bằng AI...") }
-                            } else {
-                                Text("Tạo đơn từ đoạn chat").fontWeight(.bold)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.brandPrimary)
-                    .controlSize(.large)
-                    .disabled(dangDoc || chiTiet.vanBanChoAi.isEmpty)
-                }
-                .padding()
-                .background(.bar)
             } else if let loadError {
                 Spacer()
                 Text(loadError).foregroundColor(.dangerColor).padding()
@@ -237,6 +256,35 @@ private struct PageChatView: View {
         .navigationTitle(hoiThoai.tenKhach)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .onDisappear { docTask?.cancel() }   // quay lại danh sách giữa chừng → bỏ lượt đọc
+    }
+
+    private func nutTaoDon(_ chiTiet: FbHoiThoaiChiTietDto) -> some View {
+        VStack(spacing: 6) {
+            if let docLoi {
+                Text(docLoi).font(.footnote).foregroundColor(.dangerColor).multilineTextAlignment(.center)
+            }
+            Button {
+                docTask = Task { await taoDon(chiTiet) }
+            } label: {
+                Group {
+                    if dangDoc {
+                        HStack { ProgressView().tint(.white); Text("AI đang đọc đơn… (~10–15 giây)") }
+                    } else {
+                        Text("Tạo đơn từ đoạn chat").fontWeight(.bold)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.brandPrimary)
+            .controlSize(.large)
+            .disabled(dangDoc || chiTiet.vanBanChoAi.isEmpty)
+        }
+        .padding()
+        .frame(maxWidth: .infinity)
+        .background(Color(.systemBackground))
+        .overlay(Divider(), alignment: .top)
     }
 
     private func load() async {
@@ -251,6 +299,7 @@ private struct PageChatView: View {
         docLoi = nil
         defer { dangDoc = false }
         let (kq, loi) = await PageBatDon.doc(ct)
+        guard !Task.isCancelled else { return }
         guard let kq else {
             docLoi = loi
             return
