@@ -154,6 +154,28 @@ private struct GamificationConfigForm: View {
                 Text("Trọng số càng cao thì % trúng càng lớn. Tiền thưởng = 0 nghĩa là \"không trúng\".")
             }
 
+            if config.liXiTet != nil {
+                Section {
+                    ForEach(Binding(get: { config.liXiTet ?? [] }, set: { config.liXiTet = $0 })) { $muc in
+                        LiXiTetRowEditor(muc: $muc, phanTramText: phanTramLiXi(muc))
+                    }
+                    .onDelete { offsets in
+                        if (config.liXiTet?.count ?? 0) > 2 { config.liXiTet?.remove(atOffsets: offsets) }
+                    }
+                    if (config.liXiTet?.count ?? 0) < 8 {
+                        Button {
+                            config.liXiTet?.append(LiXiTetMucDto(xu: 10_000, trongSo: 10))
+                        } label: {
+                            Label("Thêm phong bì", systemImage: "plus")
+                        }
+                    }
+                } header: {
+                    Label("Lì xì Tết", systemImage: "envelope")
+                } footer: {
+                    Text("Mỗi tài khoản app mở 1 lần trong dịp Tết (ngày voucher Tết Nguyên Đán). Khách tự chọn 1 phong bì; tỉ lệ càng cao càng dễ ra. Mở xong app lật các phong bì còn lại cho khách thấy. Từ 2 đến 8 phong bì, Xu tặng vào ví.")
+                }
+            }
+
             if let errorMessage {
                 Text(errorMessage).foregroundColor(.dangerColor)
             }
@@ -188,6 +210,12 @@ private struct GamificationConfigForm: View {
         }
     }
 
+    private func phanTramLiXi(_ muc: LiXiTetMucDto) -> String {
+        let tong = (config.liXiTet ?? []).reduce(0) { $0 + $1.trongSo }
+        guard tong > 0 else { return "0%" }
+        return String(format: "%.0f%%", Double(muc.trongSo) / Double(tong) * 100)
+    }
+
     private func phanTram(_ item: VongQuayPhanThuongDto, in list: [VongQuayPhanThuongDto]) -> String {
         let tong = list.reduce(0) { $0 + $1.trongSo }
         guard tong > 0 else { return "0%" }
@@ -217,6 +245,29 @@ private struct VongQuayRowEditor: View {
                     .frame(width: 100)
                 Text("đ").font(.caption).foregroundColor(.textMuted)
             }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct LiXiTetRowEditor: View {
+    @Binding var muc: LiXiTetMucDto
+    let phanTramText: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("🧧 Phong bì")
+                    .font(.subheadline).fontWeight(.semibold)
+                Spacer()
+                TextField("0", value: $muc.xu, format: .number)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 100)
+                Text("Xu").font(.caption).foregroundColor(.textMuted)
+            }
+            Stepper("Tỉ lệ: \(muc.trongSo) (\(phanTramText))", value: $muc.trongSo, in: 0...1000)
+                .font(.caption)
         }
         .padding(.vertical, 4)
     }

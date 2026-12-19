@@ -873,8 +873,18 @@ struct CauHinhThongBaoNhanVienDto: Codable {
     var xoa: Bool
 }
 
+/// Một phong bì lì xì Tết (19/12/2026): giá trị Xu + tỉ lệ (trọng số) ra phong bì đó.
+struct LiXiTetMucDto: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var xu: Double
+    var trongSo: Int
+    enum CodingKeys: String, CodingKey { case xu, trongSo }
+}
+
 struct GamificationConfigDto: Codable {
     var vongQuayPhanThuong: [VongQuayPhanThuongDto]
+    /// Lì xì Tết — nil khi backend cũ (gửi lại nil = server giữ nguyên).
+    var liXiTet: [LiXiTetMucDto]? = nil
     var shipKmThuongThanhVien: Double
     var shipKmThuongBac: Double
     var shipKmThuongVang: Double
