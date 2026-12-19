@@ -332,6 +332,35 @@ struct ShopeeDaNhapRequest: Encodable {
     let orderIds: [String]
 }
 
+// ---- "Bắt đơn từ Page" — tin nhắn Page Facebook (xem FacebookPageService, Backend) ----
+
+struct FbHoiThoaiDto: Decodable, Identifiable, Hashable {
+    let id: String
+    let tenKhach: String
+    let tinCuoi: String?
+    /// Giờ VN "yyyy-MM-ddTHH:mm:ss".
+    let thoiGian: String
+    let chuaDoc: Int
+}
+
+struct FbTinNhanDto: Decodable, Hashable {
+    let tuKhach: Bool
+    let noiDung: String
+    let thoiGian: String
+    let coDinhKem: Bool
+}
+
+struct FbHoiThoaiChiTietDto: Decodable {
+    let id: String
+    let tenKhach: String
+    /// Cũ → mới.
+    let tinNhans: [FbTinNhanDto]
+    /// Khách đã lưu, nhận ra qua SĐT khách gõ trong chat.
+    let khachHangId: String?
+    let tenKhachHang: String?
+    let vanBanChoAi: String
+}
+
 // ---- "Bắt đơn từ ảnh" — đọc chat khách đặt món qua AI (xem OrderFromImageService, Backend) ----
 
 struct OrderFromImageLineDto: Decodable {

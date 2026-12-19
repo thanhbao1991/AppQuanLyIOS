@@ -836,6 +836,7 @@ private struct AddHoaDonSheet: View {
     @State private var showAppOrder = false
     @State private var showImageOrder = false
     @State private var showTextOrder = false
+    @State private var showPageOrder = false
 
     // Không có "App" ở đây: đơn App chỉ được tạo qua "Bắt đơn App" (nút riêng bên dưới, lấy từ store).
     private let categories: [(code: String, icon: String)] = [
@@ -903,6 +904,19 @@ private struct AddHoaDonSheet: View {
                     .buttonBorderShape(.roundedRectangle(radius: 12))
                     .tint(.brandPrimary)
 
+                    // 19/12/2026: đọc thẳng tin nhắn Page Facebook (PageOrderPickerSheet) — khỏi chụp màn hình.
+                    Button { showPageOrder = true } label: {
+                        HStack {
+                            Image(systemName: "bubble.left.and.bubble.right")
+                            Text("Bắt đơn từ Page — khách nhắn Facebook")
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.roundedRectangle(radius: 12))
+                    .tint(.brandPrimary)
+
                     // Tạm ẩn (25/9, theo yêu cầu user) — giữ nguyên state/sheet/TextOrderPickerSheet
                     // bên dưới để bật lại dễ, chỉ bỏ nút bấm kích hoạt.
                     // Button { showTextOrder = true } label: {
@@ -949,6 +963,13 @@ private struct AddHoaDonSheet: View {
         .sheet(isPresented: $showImageOrder) {
             ImageOrderPickerSheet { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
                 showImageOrder = false
+                dismiss()
+                onPickFromImage(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon)
+            }
+        }
+        .sheet(isPresented: $showPageOrder) {
+            PageOrderPickerSheet { items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon in
+                showPageOrder = false
                 dismiss()
                 onPickFromImage(items, ghiChu, warnings, tenKhach, sdt, diaChi, khachHangId, chuaChon)
             }
