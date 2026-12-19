@@ -47,7 +47,7 @@ struct PageOrderPickerSheet: View {
                     .scrollContentBackground(.hidden)
                     .background(Color.appNen)
                     .softScrollEdgeTop()
-                    .refreshable { await load() }
+                    .refreshable { await load(moi: true) }
                 }
             }
             .overlay {
@@ -82,7 +82,10 @@ struct PageOrderPickerSheet: View {
                 Text(docLoi ?? "")
             }
         }
-        .task { await load() }
+        .task {
+            await load()
+            await capNhatDaDocSan()
+        }
         .onDisappear { docTask?.cancel() }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -142,16 +145,27 @@ struct PageOrderPickerSheet: View {
                 } else if ht.tinCuoiTuKhach == true {
                     Text("Chưa trả lời").font(.caption.bold()).foregroundColor(.dangerColor)
                 }
-                if dangDocId == ht.id { ProgressView().scaleEffect(0.7) }
+                if ht.daDocSan == true && ht.daBatDon != true {
+                    Label("AI đã đọc", systemImage: "bolt.fill")
+                        .font(.caption2.bold())
+                        .foregroundColor(.brandPrimary)
+                }
             }
         }
     }
 
-    private func load() async {
+    private func load(moi: Bool = false) async {
         loading = true
         defer { loading = false }
-        let (data, loi) = await APIClient.shared.getFbHoiThoai()
+        let (data, loi) = await APIClient.shared.getFbHoiThoai(moi: moi)
         if let data { hoiThoais = data; loadError = nil } else { loadError = loi }
+    }
+
+    /// Mở danh sách là máy chủ cho AI đọc trước vài khách vừa nhắn (~12 giây) — tải lại nhẹ 1 lần để hiện dấu "AI đã đọc".
+    private func capNhatDaDocSan() async {
+        try? await Task.sleep(nanoseconds: 14_000_000_000)
+        guard !Task.isCancelled, dangDocId == nil else { return }
+        if let data = await APIClient.shared.getFbHoiThoai().data { hoiThoais = data }
     }
 
     /// Lấy đoạn chat lượt gần nhất (backend dựng sẵn) → Bắt đơn AI → mở form đơn.
@@ -159,13 +173,7 @@ struct PageOrderPickerSheet: View {
         dangDocId = ht.id
         // Lượt đã huỷ (Huỷ/Đóng tự xoá trạng thái) không được xoá dangDocId của lượt mới bấm sau đó.
         defer { if !Task.isCancelled { dangDocId = nil } }
-        let (ct, loi) = await APIClient.shared.getFbHoiThoaiChiTiet(id: ht.id)
-        guard !Task.isCancelled else { return }
-        guard let ct, !ct.vanBanChoAi.isEmpty else {
-            docLoi = loi ?? "Đoạn chat trống."
-            return
-        }
-        let (kq, loiAi) = await PageBatDon.doc(ct)
+        let (kq, loiAi) = await PageBatDon.doc(id: ht.id)
         guard !Task.isCancelled else { return }
         guard let kq else {
             docLoi = loiAi
@@ -189,8 +197,9 @@ enum PageBatDon {
         let chuaChon: [String]
     }
 
-    static func doc(_ ct: FbHoiThoaiChiTietDto) async -> (KetQua?, String?) {
-        let (result, message) = await APIClient.shared.parseOrderText(ct.vanBanChoAi)
+    /// Máy chủ tự lấy đoạn chat lượt gần nhất + AI đọc (có sẵn thì trả ngay), điền tên Facebook / khách đã nhận ra.
+    static func doc(id: String) async -> (KetQua?, String?) {
+        let (result, message) = await APIClient.shared.batDonTuPage(id: id)
         guard let result, !result.items.isEmpty else {
             return (nil, message ?? "AI không thấy món nào trong đoạn chat gần nhất.")
         }
@@ -198,10 +207,9 @@ enum PageBatDon {
         if draftItems.isEmpty && result.chuaChon.isEmpty {
             return (nil, "Không khớp được món nào với thực đơn — thử thêm tay.")
         }
-        // Khách: ưu tiên khách AI nhận ra, không thì khách nhận qua SĐT trong chat; tên mặc định là tên Facebook.
         return (KetQua(items: draftItems, ghiChu: result.ghiChu ?? "", warnings: result.canhBaoKhac,
-                       tenKhach: result.tenKhach ?? ct.tenKhach, sdt: result.soDienThoai, diaChi: result.diaChi,
-                       khachHangId: result.khachHangId ?? ct.khachHangId, chuaChon: result.chuaChon), nil)
+                       tenKhach: result.tenKhach, sdt: result.soDienThoai, diaChi: result.diaChi,
+                       khachHangId: result.khachHangId, chuaChon: result.chuaChon), nil)
     }
 }
 
@@ -298,7 +306,7 @@ private struct PageChatView: View {
         dangDoc = true
         docLoi = nil
         defer { dangDoc = false }
-        let (kq, loi) = await PageBatDon.doc(ct)
+        let (kq, loi) = await PageBatDon.doc(id: ct.id)
         guard !Task.isCancelled else { return }
         guard let kq else {
             docLoi = loi

@@ -342,12 +342,14 @@ struct FbHoiThoaiDto: Decodable, Identifiable, Hashable {
     let thoiGian: String
     let chuaDoc: Int
     let tinCuoiTuKhach: Bool?
-    /// Khách đã lưu, nhận qua SĐT khách gõ trong chat.
+    /// Khách đã lưu — nhận qua người nhắn đã gắn khách / SĐT khách gõ trong chat.
     let khachHangId: String?
     let tenKhachHang: String?
     /// Khách đã có đơn trong lượt nhắn gần nhất.
     let daBatDon: Bool?
     let tongTienDon: Double?
+    /// AI đã đọc sẵn đơn của lượt nhắn này — bấm vào là ra đơn ngay.
+    let daDocSan: Bool?
 }
 
 struct FbTinNhanDto: Decodable, Hashable {

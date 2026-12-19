@@ -542,8 +542,9 @@ actor APIClient {
     }
 
     /// "Bắt đơn từ Page" — các cuộc trò chuyện mới nhất trên Page Facebook.
-    func getFbHoiThoai() async -> (data: [FbHoiThoaiDto]?, loi: String?) {
-        let req = makeRequest("/api/fb-page/hoi-thoai")
+    /// moi = kéo để làm mới (bỏ qua danh sách máy chủ tải sẵn mỗi phút).
+    func getFbHoiThoai(moi: Bool = false) async -> (data: [FbHoiThoaiDto]?, loi: String?) {
+        let req = makeRequest(moi ? "/api/fb-page/hoi-thoai?moi=true" : "/api/fb-page/hoi-thoai")
         let (data, _) = await send(req)
         guard let data else { return (nil, "Không có phản hồi từ server.") }
         guard let env = try? JSONDecoder().decode(ApiEnvelope<[FbHoiThoaiDto]>.self, from: data) else {
@@ -561,6 +562,19 @@ actor APIClient {
             return (nil, "Không đọc được tin nhắn.")
         }
         return env.isSuccess ? (env.data, nil) : (nil, env.message ?? "Không tải được tin nhắn.")
+    }
+
+    /// "Bắt đơn từ Page" — máy chủ tự lấy đoạn chat + Bắt đơn AI (dùng kết quả AI đọc trước nếu có), điền sẵn khách
+    /// đã nhận ra qua người nhắn. Cùng kiểu kết quả với parseOrderText().
+    func batDonTuPage(id: String) async -> (result: OrderFromImageResultDto?, message: String?) {
+        var req = makeRequest("/api/fb-page/hoi-thoai/\(id)/bat-don", method: "POST")
+        req.timeoutInterval = 300
+        let (data, _) = await send(req)
+        guard let data else { return (nil, "Không có phản hồi từ server.") }
+        guard let env = try? JSONDecoder().decode(ApiEnvelope<OrderFromImageResultDto>.self, from: data) else {
+            return (nil, "Không đọc được phản hồi từ server.")
+        }
+        return (env.data, env.isSuccess ? nil : (env.message ?? "Đọc tin nhắn thất bại."))
     }
 
     /// "Bắt đơn từ tin nhắn" — text đã copy sẵn (clipboard) thay vì ảnh, cùng kết quả trả về với
