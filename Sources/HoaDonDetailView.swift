@@ -802,13 +802,10 @@ struct HoaDonDetailView: View {
                     if ghim != nil {
                         HStack(alignment: .top, spacing: 6) {
                             Image(systemName: "mappin.circle.fill").font(.caption).foregroundColor(.brandPrimary).frame(width: 16)
-                            Text(dc).font(.subheadline).foregroundColor(.textMuted)
-                            Text("\(Image(systemName: "map")) Đã ghim")
-                                .font(.caption.bold())
+                            // Chữ đỏ + icon bản đồ nối liền cuối chữ (xuống dòng tự nhiên, không vỡ nhãn khi chỗ hẹp).
+                            (Text(dc) + Text("  \(Image(systemName: "map.fill"))").font(.caption))
+                                .font(.subheadline)
                                 .foregroundColor(.brandPrimary)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Color.brandPrimary.opacity(0.12))
-                                .clipShape(Capsule())
                         }
                     } else {
                         iconRow("mappin.and.ellipse", dc)
