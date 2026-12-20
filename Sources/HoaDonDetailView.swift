@@ -19,6 +19,10 @@ struct HoaDonDetailView: View {
     @State private var copiedFeedback = false
     /// "Đã lưu vị trí" / đang lấy GPS — hiện ngay dưới địa chỉ (chạm địa chỉ → lưu GPS máy vào địa chỉ khách, 19/12/2026).
     @State private var toaDoTrangThai: String?
+    /// Toạ độ vừa ghim trong phiên này — hiện "đã ghim" ngay, không chờ tải lại đơn.
+    @State private var toaDoVuaGhim: CLLocationCoordinate2D?
+    /// Đang mở bản đồ xem chỗ đã ghim của địa chỉ.
+    @State private var banDoGhim: DiaChiGhim?
     @State private var linkCopiedFeedback = false
     /// Máy khách đang dùng app khách (thay chỗ mã QR cũ ở thẻ khách, 14/11/2026) — rỗng = chưa cài/chưa đăng nhập.
     @State private var thietBiApp: [KhachHangThietBiAppDto] = []
@@ -94,6 +98,15 @@ struct HoaDonDetailView: View {
         }
         .sheet(isPresented: $showShipperPicker) {
             shipperPickerSheet
+        }
+        .sheet(item: $banDoGhim) { g in
+            DiaChiGhimSheet(ghim: g) {
+                banDoGhim = nil
+                // Ghim lại: đóng bản đồ rồi mới hỏi (2 lớp popup chồng nhau không hiện được).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    pendingAction = .toaDo(diaChi: g.diaChi, khachHangId: g.khachHangId)
+                }
+            }
         }
         .sheet(isPresented: $showEditForm) {
             HoaDonEditFormView(hoaDonId: hoaDonId) {
@@ -772,15 +785,34 @@ struct HoaDonDetailView: View {
         String(HoaDonFormatting.money(v).dropLast())
     }
 
-    /// Địa chỉ: chạm → hỏi lưu GPS máy vào địa chỉ khách (đơn có khách). Đơn khách lẻ thì chỉ hiện chữ.
+    /// Địa chỉ: đã ghim toạ độ → ghim đỏ + "Đã ghim", chạm mở bản đồ (20/12/2026); chưa ghim → chạm hỏi
+    /// lưu GPS máy vào địa chỉ khách (đơn có khách). Đơn khách lẻ thì chỉ hiện chữ.
     @ViewBuilder
     private func diaChiRow(_ dc: String, _ d: HoaDonDetailDto) -> some View {
+        let ghim = toaDoVuaGhim ?? d.toaDoGhim
         if let kh = d.khachHangId, !kh.isEmpty {
             Button {
-                pendingAction = .toaDo(diaChi: dc, khachHangId: kh)
+                if let ghim {
+                    banDoGhim = DiaChiGhim(diaChi: dc, khachHangId: kh, toaDo: ghim)
+                } else {
+                    pendingAction = .toaDo(diaChi: dc, khachHangId: kh)
+                }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    iconRow("mappin.and.ellipse", dc)
+                    if ghim != nil {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "mappin.circle.fill").font(.caption).foregroundColor(.brandPrimary).frame(width: 16)
+                            Text(dc).font(.subheadline).foregroundColor(.textMuted)
+                            Text("\(Image(systemName: "map")) Đã ghim")
+                                .font(.caption.bold())
+                                .foregroundColor(.brandPrimary)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color.brandPrimary.opacity(0.12))
+                                .clipShape(Capsule())
+                        }
+                    } else {
+                        iconRow("mappin.and.ellipse", dc)
+                    }
                     if let toaDoTrangThai {
                         Text(toaDoTrangThai).font(.caption).foregroundColor(.brandPrimary).padding(.leading, 22)
                     }
@@ -811,6 +843,7 @@ struct HoaDonDetailView: View {
         if r.success {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             toaDoTrangThai = "Đã lưu vị trí (sai số ±\(Int(l.horizontalAccuracy.rounded())) m)"
+            toaDoVuaGhim = l.coordinate
             onChanged()
         } else {
             toaDoTrangThai = nil

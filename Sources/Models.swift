@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 // Port 1:1 từ AppMobileAndroid/Dtos.kt — field name phải khớp tuyệt đối JSON backend trả về
 // (không có CodingKeys riêng, tên property Swift = tên field JSON).
@@ -201,6 +202,14 @@ struct HoaDonDetailDto: Decodable {
     let payments: [HoaDonPaymentBriefDto]?
     /// Tài khoản đã tạo đơn — nil nếu đơn khách tự đặt qua app (không phải nhân viên).
     let tenTaiKhoan: String?
+    /// Toạ độ đã ghim của địa chỉ đơn (KhachHangAddresses) — nil = chưa ghim / backend cũ.
+    var diaChiLat: Double? = nil
+    var diaChiLong: Double? = nil
+
+    var toaDoGhim: CLLocationCoordinate2D? {
+        guard let diaChiLat, let diaChiLong else { return nil }
+        return CLLocationCoordinate2D(latitude: diaChiLat, longitude: diaChiLong)
+    }
 }
 
 // ---- Thao tác nhanh trên hoá đơn ----
