@@ -140,11 +140,11 @@ struct MainTabView: View {
         }
     }
 
-    /// Kê + Việc phải duyệt xong mới vào (user 22/11/2026: bỏ "Duyệt sau"; Chi bỏ cổng cùng ngày); mỗi lần duyệt mở khoá 90 phút.
+    /// Kê + Việc phải duyệt xong mới vào (user 22/11/2026: bỏ "Duyệt sau"; Chi bỏ cổng cùng ngày); mỗi lần duyệt mở khoá 60 phút (90 → 60 ngày 20/12/2026 để duyệt nhanh hơn).
     /// Đơn, Tiền, Nợ, Chi, Menu vào thẳng.
     private static let tabCanDuyet: Set<MainTab> = [.thongKe, .congViec]
     private static let moKhoaKey = "duyetCongThucMoKhoaDen"
-    private static let moKhoaGiay: TimeInterval = 5400
+    private static let moKhoaGiay: TimeInterval = 3600
     private var dangMoKhoa: Bool { Date().timeIntervalSince1970 < UserDefaults.standard.double(forKey: Self.moKhoaKey) }
 
     /// Bấm tab Kê: còn món chưa duyệt thì mở bảng duyệt món đầu (vừa bán gần nhất),
