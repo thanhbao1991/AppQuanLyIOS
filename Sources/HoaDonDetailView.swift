@@ -213,14 +213,15 @@ struct HoaDonDetailView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : (d.tenBan.map { "Bàn \($0)" } ?? "Khách lẻ"))
                                 .font(.title3.bold())
-                            if let sdt = d.soDienThoaiText, !sdt.isEmpty { phoneRow(sdt) }
-                            if let dc = d.diaChiText, !dc.isEmpty { diaChiRow(dc, d) }
                         }
                         Spacer()
                         if d.khachHangId?.isEmpty == false, thietBiApp.first != nil || xuApp != nil {
                             thietBiAppView(thietBiApp.first, soMayKhac: thietBiApp.count - 1)
                         }
                     }
+                    // SĐT + địa chỉ ra hàng riêng đủ bề ngang — trước nằm chung cột với "Chưa dùng app/Xu" bên phải nên bị chật (20/12/2026).
+                    if let sdt = d.soDienThoaiText, !sdt.isEmpty { phoneRow(sdt) }
+                    if let dc = d.diaChiText, !dc.isEmpty { diaChiRow(dc, d) }
                     if let gc = HoaDonFormatting.ghiChuThat(d.ghiChu) { iconRow("note.text", gc) }
                     if let tk = d.tenTaiKhoan, !tk.isEmpty { iconRow("person", "Tạo bởi: \(tk)") }
                 }
