@@ -208,6 +208,10 @@ struct HoaDonDetailDto: Decodable {
     /// Đơn store: khách thật (tra theo SĐT trong ghi chú) + địa chỉ đã ghim của họ.
     var diaChiGhimKhachHangId: String? = nil
     var diaChiGhimText: String? = nil
+    /// Đơn store tách từ ghi chú: ghi chú thật + tên/SĐT khách thật.
+    var ghiChuNote: String? = nil
+    var khachThatTen: String? = nil
+    var khachThatSdt: String? = nil
 
     var toaDoGhim: CLLocationCoordinate2D? {
         guard let diaChiLat, let diaChiLong else { return nil }

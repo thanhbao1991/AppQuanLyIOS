@@ -223,11 +223,12 @@ struct HoaDonDetailView: View {
                     if let sdt = d.soDienThoaiText, !sdt.isEmpty { phoneRow(sdt) }
                     if let dc = d.diaChiText, !dc.isEmpty {
                         diaChiRow(dc, khachHangId: d.khachHangId, ghimSan: d.toaDoGhim)
-                    } else if let dc = d.diaChiGhimText, !dc.isEmpty {
-                        // Đơn store: địa chỉ nằm trong ghi chú, khách của đơn là shipper — backend tra khách thật theo SĐT.
-                        diaChiRow(dc, khachHangId: d.diaChiGhimKhachHangId, ghimSan: d.toaDoGhim)
                     }
-                    if let gc = HoaDonFormatting.ghiChuThat(d.ghiChu) { iconRow("note.text", gc) }
+                    if d.khachThatSdt?.isEmpty == false {
+                        khachDatStore(d)
+                        // Đơn store: chỉ hiện ghi chú THẬT của khách (backend đã tách tên/SĐT/địa chỉ ra khối "Khách đặt").
+                        if let gc = HoaDonFormatting.ghiChuThat(d.ghiChuNote) { iconRow("note.text", gc) }
+                    } else if let gc = HoaDonFormatting.ghiChuThat(d.ghiChu) { iconRow("note.text", gc) }
                     if let tk = d.tenTaiKhoan, !tk.isEmpty { iconRow("person", "Tạo bởi: \(tk)") }
                 }
 
@@ -647,6 +648,29 @@ struct HoaDonDetailView: View {
     }
 
     /// SĐT dưới tên khách hàng — nhấp để gọi (thay cho icon SĐT trên card danh sách đã bỏ).
+    /// Đơn store (PhanLoai "App"): khách của đơn là shipper — khối riêng cho KHÁCH THẬT (backend tách từ ghi chú, tra theo
+    /// SĐT): tên, SĐT bấm gọi, địa chỉ (đã ghim → bấm xem bản đồ; chưa → bấm ghim GPS vào đúng khách thật). 20/12/2026.
+    @ViewBuilder
+    private func khachDatStore(_ d: HoaDonDetailDto) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "bag.fill").font(.caption).foregroundColor(.brandPrimary).frame(width: 16)
+                Text("Khách đặt").font(.caption.bold()).foregroundColor(.textMuted)
+                if let ten = d.khachThatTen, !ten.isEmpty {
+                    Text(ten).font(.subheadline.bold())
+                }
+            }
+            if let sdt = d.khachThatSdt { phoneRow(sdt).padding(.leading, 22) }
+            if let dc = d.diaChiGhimText, !dc.isEmpty {
+                diaChiRow(dc, khachHangId: d.diaChiGhimKhachHangId, ghimSan: d.toaDoGhim)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.brandPrimary.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
     private func phoneRow(_ sdt: String) -> some View {
         let digits = sdt.filter { $0.isNumber || $0 == "+" }
         return Group {
