@@ -912,7 +912,11 @@ private struct AddHoaDonSheet: View {
 
                     Button { showImageOrder = true } label: {
                         HStack {
-                            Image(systemName: "photo")
+                            // Icon Messenger (chủ quán gửi 20/12) — ảnh chụp chat Messenger cá nhân là nguồn chính của nút này.
+                            Image("IconMessenger")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 22, height: 22)
                             Text("Bắt đơn từ ảnh — chat khách đặt món")
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
