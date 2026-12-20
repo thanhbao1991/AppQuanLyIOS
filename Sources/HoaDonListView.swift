@@ -883,7 +883,11 @@ private struct AddHoaDonSheet: View {
 
                     Button { showAppOrder = true } label: {
                         HStack {
-                            Image(systemName: AppIcon.app)
+                            // Icon app Store (chủ quán gửi 20/12).
+                            Image("IconStore")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 22, height: 22)
                             Text("Bắt đơn App — lấy đơn từ store")
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
