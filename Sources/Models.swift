@@ -205,6 +205,9 @@ struct HoaDonDetailDto: Decodable {
     /// Toạ độ đã ghim của địa chỉ đơn (KhachHangAddresses) — nil = chưa ghim / backend cũ.
     var diaChiLat: Double? = nil
     var diaChiLong: Double? = nil
+    /// Đơn store: khách thật (tra theo SĐT trong ghi chú) + địa chỉ đã ghim của họ.
+    var diaChiGhimKhachHangId: String? = nil
+    var diaChiGhimText: String? = nil
 
     var toaDoGhim: CLLocationCoordinate2D? {
         guard let diaChiLat, let diaChiLong else { return nil }

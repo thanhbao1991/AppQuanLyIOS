@@ -221,7 +221,12 @@ struct HoaDonDetailView: View {
                     }
                     // SĐT + địa chỉ ra hàng riêng đủ bề ngang — trước nằm chung cột với "Chưa dùng app/Xu" bên phải nên bị chật (20/12/2026).
                     if let sdt = d.soDienThoaiText, !sdt.isEmpty { phoneRow(sdt) }
-                    if let dc = d.diaChiText, !dc.isEmpty { diaChiRow(dc, d) }
+                    if let dc = d.diaChiText, !dc.isEmpty {
+                        diaChiRow(dc, khachHangId: d.khachHangId, ghimSan: d.toaDoGhim)
+                    } else if let dc = d.diaChiGhimText, !dc.isEmpty {
+                        // Đơn store: địa chỉ nằm trong ghi chú, khách của đơn là shipper — backend tra khách thật theo SĐT.
+                        diaChiRow(dc, khachHangId: d.diaChiGhimKhachHangId, ghimSan: d.toaDoGhim)
+                    }
                     if let gc = HoaDonFormatting.ghiChuThat(d.ghiChu) { iconRow("note.text", gc) }
                     if let tk = d.tenTaiKhoan, !tk.isEmpty { iconRow("person", "Tạo bởi: \(tk)") }
                 }
@@ -789,9 +794,9 @@ struct HoaDonDetailView: View {
     /// Địa chỉ: đã ghim toạ độ → ghim đỏ + "Đã ghim", chạm mở bản đồ (20/12/2026); chưa ghim → chạm hỏi
     /// lưu GPS máy vào địa chỉ khách (đơn có khách). Đơn khách lẻ thì chỉ hiện chữ.
     @ViewBuilder
-    private func diaChiRow(_ dc: String, _ d: HoaDonDetailDto) -> some View {
-        let ghim = toaDoVuaGhim ?? d.toaDoGhim
-        if let kh = d.khachHangId, !kh.isEmpty {
+    private func diaChiRow(_ dc: String, khachHangId: String?, ghimSan: CLLocationCoordinate2D?) -> some View {
+        let ghim = toaDoVuaGhim ?? ghimSan
+        if let kh = khachHangId, !kh.isEmpty {
             Button {
                 if let ghim {
                     banDoGhim = DiaChiGhim(diaChi: dc, khachHangId: kh, toaDo: ghim)
