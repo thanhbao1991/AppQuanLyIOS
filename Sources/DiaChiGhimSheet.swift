@@ -10,31 +10,19 @@ struct DiaChiGhim: Identifiable {
     let toaDo: CLLocationCoordinate2D
 }
 
-/// Bản đồ chỗ đã ghim của địa chỉ khách: xem, chỉ đường (Apple Maps / Google Maps), hoặc ghim lại.
+/// Chỗ đã ghim của địa chỉ khách trên BẢN ĐỒ QUÁN (MapLibre, có tên đường/địa danh của quán — chủ quán chọn
+/// 20/12/2026 thay Apple Map); chỉ đường thì mở Apple Maps / Google Maps; hoặc ghim lại.
 struct DiaChiGhimSheet: View {
     let ghim: DiaChiGhim
     let onGhimLai: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var region: MKCoordinateRegion
-
-    private struct Diem: Identifiable { let id = 0; let toaDo: CLLocationCoordinate2D }
-
-    init(ghim: DiaChiGhim, onGhimLai: @escaping () -> Void) {
-        self.ghim = ghim
-        self.onGhimLai = onGhimLai
-        _region = State(initialValue: MKCoordinateRegion(
-            center: ghim.toaDo, latitudinalMeters: 300, longitudinalMeters: 300))
-    }
+    @State private var veLai = 0
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Map(coordinateRegion: $region, showsUserLocation: true,
-                    annotationItems: [Diem(toaDo: ghim.toaDo)]) { d in
-                    MapMarker(coordinate: d.toaDo, tint: .red)
-                }
-                .ignoresSafeArea(edges: .bottom)
+                BanDoGhimView(toaDo: ghim.toaDo, veLai: veLai)
 
                 VStack(spacing: 10) {
                     HStack(spacing: 8) {
@@ -42,7 +30,7 @@ struct DiaChiGhimSheet: View {
                         Text(ghim.diaChi).font(.headline)
                         Spacer()
                         Button {
-                            region = MKCoordinateRegion(center: ghim.toaDo, latitudinalMeters: 300, longitudinalMeters: 300)
+                            veLai += 1
                         } label: {
                             Image(systemName: "scope")
                         }

@@ -496,6 +496,11 @@ struct TenDuongGan: Equatable, Hashable {
 /// Không đánh dấu @MainActor cả lớp — Coordinator (UIKit) đọc thuộc tính đồng bộ trên main thread; các hàm
 /// async gọi mạng đánh dấu @MainActor riêng (cùng cách BanDoTenDuongModel).
 final class BanDoOfflineModel: ObservableObject {
+    /// Chế độ chỉ xem 1 chỗ ghim (chi tiết đơn → bấm địa chỉ đã ghim, 20/12/2026): tắt mọi cử chỉ sửa bản đồ.
+    var chiXem = false
+    var diemGhim: CLLocationCoordinate2D?
+    /// Tăng để đưa bản đồ về lại chỗ ghim (nút ⌖).
+    @Published var phienVeGhim = 0
     @Published var hienDiaPhuong = true
     @Published var hienMuaVu = true
     @Published var hienDoiThu = true
@@ -577,7 +582,7 @@ final class BanDoOfflineModel: ObservableObject {
     private(set) var diemNhieuKhuc: CLLocationCoordinate2D?
 
     var chuKy: String {
-        "\(hienDiaPhuong)|\(hienMuaVu)|\(hienDoiThu)|\(hienTenDuong)|\(hienDiaDanh)|\(anBanKinh)|\(banKinhKm)|\(phienBanDuLieu)|\(chon?.wayId ?? 0)|\(cheDoNhieuKhuc)|\(soKhucChon)|\(phienYeuCau)|\(cheDoVe)|\(soDiemVe)|\(cheDoTay)|\(soNetTay)"
+        "\(hienDiaPhuong)|\(hienMuaVu)|\(hienDoiThu)|\(hienTenDuong)|\(hienDiaDanh)|\(anBanKinh)|\(banKinhKm)|\(phienBanDuLieu)|\(chon?.wayId ?? 0)|\(cheDoNhieuKhuc)|\(soKhucChon)|\(phienYeuCau)|\(cheDoVe)|\(soDiemVe)|\(cheDoTay)|\(soNetTay)|\(phienVeGhim)"
     }
 
     private static let nenURL = URL(string: "https://api.denncoffee.com/ban-do/nen.geojson")!
@@ -1014,6 +1019,28 @@ final class BanDoOfflineModel: ObservableObject {
 
 // MARK: - MapLibre
 
+/// Bản đồ quán, chỉ xem 1 chỗ ghim (chấm đỏ) — dùng ở DiaChiGhimSheet. Dữ liệu nền/tên đường/địa danh dùng
+/// chung bản đã lưu máy với màn Bản đồ khách hàng.
+struct BanDoGhimView: View {
+    @StateObject private var m: BanDoOfflineModel
+    let veLai: Int
+
+    init(toaDo: CLLocationCoordinate2D, veLai: Int) {
+        let mo = BanDoOfflineModel()
+        mo.chiXem = true
+        mo.diemGhim = toaDo
+        _m = StateObject(wrappedValue: mo)
+        self.veLai = veLai
+    }
+
+    var body: some View {
+        BanDoMapLibreView(m: m, chuKy: m.chuKy)
+            .overlay { if m.dangTai { ProgressView() } }
+            .task { await m.taiTatCa() }
+            .onChange(of: veLai) { _ in m.phienVeGhim += 1 }
+    }
+}
+
 private struct BanDoMapLibreView: UIViewRepresentable {
     @ObservedObject var m: BanDoOfflineModel
     /// Chỉ để SwiftUI gọi updateUIView khi bộ lọc/dữ liệu đổi.
@@ -1024,9 +1051,16 @@ private struct BanDoMapLibreView: UIViewRepresentable {
     func makeUIView(context: Context) -> MLNMapView {
         let map = MLNMapView(frame: .zero, styleURL: Self.styleURL())
         map.delegate = context.coordinator
-        map.setCenter(storeCoordinate, zoomLevel: 14, animated: false)
+        map.setCenter(m.diemGhim ?? storeCoordinate, zoomLevel: m.diemGhim == nil ? 14 : 17, animated: false)
         map.minimumZoomLevel = 10
         map.maximumZoomLevel = 19
+        map.showsUserLocation = true
+        if let g = m.diemGhim {
+            let a = MLNPointAnnotation()
+            a.coordinate = g
+            map.addAnnotation(a)
+        }
+        if m.chiXem { return map }
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.cham(_:)))
         // Chạm đúp để phóng to không bị tính là chạm chọn đường.
         for g in map.gestureRecognizers ?? [] {
@@ -1043,7 +1077,6 @@ private struct BanDoMapLibreView: UIViewRepresentable {
         tay.isEnabled = false
         map.addGestureRecognizer(tay)
         context.coordinator.tayPan = tay
-        map.showsUserLocation = true
         return map
     }
 
@@ -1066,6 +1099,7 @@ private struct BanDoMapLibreView: UIViewRepresentable {
         private var locDaApDung = ""
         weak var tayPan: UIPanGestureRecognizer?
         private var diemTayCuoi: CGPoint?
+        private var phienVeGhimDaXuLy = 0
 
         init(m: BanDoOfflineModel) { self.m = m }
 
@@ -1205,6 +1239,11 @@ private struct BanDoMapLibreView: UIViewRepresentable {
                 }
             }
             (style.source(withIdentifier: "venhap") as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: nhap)
+
+            if m.phienVeGhim != phienVeGhimDaXuLy, let g = m.diemGhim {
+                phienVeGhimDaXuLy = m.phienVeGhim
+                map.setCenter(g, zoomLevel: 17, animated: true)
+            }
 
             if let toaDo = m.yeuCauTimKhuc {
                 m.yeuCauTimKhuc = nil
