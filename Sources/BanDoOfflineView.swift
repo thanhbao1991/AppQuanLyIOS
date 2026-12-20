@@ -1125,6 +1125,8 @@ private struct BanDoMapLibreView: UIViewRepresentable {
                 phienBanDaNap = m.phienBanDuLieu
                 datShape(style, "nen", m.nenHienThi ?? m.nen)
                 datShape(style, "ten", m.tenDuong)
+                // Icon theo ic/mau backend gửi kèm (KieuLoaiDiaDanh) — loại mới không cần ra bản app (20/12/2026).
+                BieuTuongDiaDanh.dangKyTheoDuLieu(style, m.tenDuong)
                 // Tên OSM giờ do backend trả (g = "nhan-osm", đã bỏ khúc gán tay) — không lọc "an" ở đây nữa.
                 (style.source(withIdentifier: "quan") as? MLNShapeSource)?.shape = {
                     let f = MLNPointFeature()

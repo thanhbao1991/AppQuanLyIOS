@@ -5,7 +5,7 @@ import UIKit
 // Bản đồ khách hàng offline (18/11/2026): lớp ĐỊA DANH LỚN để định hướng (công an, UBND, cây xăng, chuỗi bán lẻ…)
 // + THẺ KHÁCH khi chạm chấm khách. Xem BanDoOfflineView.swift.
 
-/// Loại địa danh — mã khớp backend (BanDoOsmService.LoaiDiaDanh) và script nền (build-ban-do-nen.py, k = "dd").
+/// Loại địa danh — mã khớp backend (BanDoOsmService.KieuLoaiDiaDanh — NGUỒN CHÍNH, bản đồ vẽ theo ic/mau backend gửi) và script nền (build-ban-do-nen.py, k = "dd").
 enum LoaiDiaDanh {
     struct Kieu {
         let icon: String
@@ -31,6 +31,9 @@ enum LoaiDiaDanh {
         "nha-sach": Kieu(icon: "book.fill", mau: hex(0x9333EA)),
         "xe-may": Kieu(icon: "scooter", mau: hex(0x4338CA)),
         "khach-san": Kieu(icon: "bed.double.fill", mau: hex(0x0F766E)),
+        "co-quan": Kieu(icon: "building.2.fill", mau: hex(0x7F1D1D)),
+        "buu-dien": Kieu(icon: "envelope.fill", mau: hex(0xD97706)),
+        "nha-van-hoa": Kieu(icon: "house.fill", mau: hex(0x65A30D)),
         "khac": Kieu(icon: "mappin", mau: hex(0x4B5563)),
     ]
 
@@ -51,6 +54,7 @@ enum LoaiDiaDanh {
         ("Chợ", "cho", "Chợ "), ("Trường học", "truong", "Trường "), ("Bệnh viện / Trạm y tế", "y-te", ""),
         ("Nhà thờ / Chùa", "ton-giao", ""), ("Ngân hàng", "ngan-hang", ""), ("Sân / Công viên", "the-thao", ""), ("Nhà sách", "nha-sach", "Nhà sách "), ("Xe máy", "xe-may", "Xe máy "), ("Phòng khám", "y-te", "Phòng khám "),
         ("Khách sạn", "khach-san", "Khách sạn "), ("Nhà nghỉ", "khach-san", "Nhà nghỉ "),
+        ("Bưu điện", "buu-dien", "Bưu điện "), ("Nhà văn hoá", "nha-van-hoa", "Nhà văn hoá "), ("Cơ quan", "co-quan", ""),
         ("Bách Hoá Xanh", "sieu-thi", "Bách Hoá Xanh"), ("WinMart", "sieu-thi", "WinMart+"),
         ("Thế Giới Di Động", "dien-thoai", "Thế Giới Di Động"), ("FPT Shop", "dien-thoai", "FPT Shop"),
         ("Viettel Store", "dien-thoai", "Viettel Store"), ("Điện Máy Xanh", "dien-may", "Điện Máy Xanh"),

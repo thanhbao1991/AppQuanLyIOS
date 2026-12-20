@@ -263,6 +263,7 @@ struct BanDoQuanMapView: UIViewRepresentable {
                 phienDaNap = cha.duLieu.phienBan
                 datShape(style, "nen", cha.duLieu.nen)
                 datShape(style, "ten", cha.duLieu.ten)
+                BieuTuongDiaDanh.dangKyTheoDuLieu(style, cha.duLieu.ten)
                 let q = MLNPointFeature()
                 q.coordinate = toaDoQuan
                 q.attributes = ["n": "Đenn Coffee"]
@@ -334,6 +335,40 @@ enum BieuTuongDiaDanh {
                 .withTintColor(.white, renderingMode: .alwaysOriginal) {
                 a.draw(in: CGRect(x: (co - a.size.width) / 2, y: (co - a.size.height) / 2, width: a.size.width, height: a.size.height))
             }
+        }
+    }
+
+    /// Icon theo KIỂU ĐI KÈM DỮ LIỆU (backend KieuLoaiDiaDanh gắn "ic"/"mau" vào từng địa danh — 20/12/2026): loại mới
+    /// thêm ở backend là hiện đúng icon/màu, không cần ra bản app. Thiếu thì dùng bảng cũ theo mã loại.
+    static func anh(icon: String, mauHex: String) -> UIImage {
+        var v: UInt64 = 0
+        Scanner(string: mauHex.replacingOccurrences(of: "#", with: "")).scanHexInt64(&v)
+        let m = UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+        let co: CGFloat = 24
+        return UIGraphicsImageRenderer(size: CGSize(width: co, height: co)).image { _ in
+            let vong = UIBezierPath(ovalIn: CGRect(x: 1, y: 1, width: co - 2, height: co - 2))
+            m.setFill()
+            vong.fill()
+            UIColor.white.setStroke()
+            vong.lineWidth = 1.5
+            vong.stroke()
+            let cfg = UIImage.SymbolConfiguration(pointSize: 11, weight: .bold)
+            if let a = (UIImage(systemName: icon, withConfiguration: cfg) ?? UIImage(systemName: "mappin", withConfiguration: cfg))?
+                .withTintColor(.white, renderingMode: .alwaysOriginal) {
+                a.draw(in: CGRect(x: (co - a.size.width) / 2, y: (co - a.size.height) / 2, width: a.size.width, height: a.size.height))
+            }
+        }
+    }
+
+    /// Đăng ký ảnh "dd-<loại>" cho mọi loại có trong lớp tên (g = "dd") theo ic/mau backend gửi.
+    static func dangKyTheoDuLieu(_ style: MLNStyle, _ data: Data?) {
+        guard let data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        var da = Set<String>()
+        for f in (obj["features"] as? [[String: Any]]) ?? [] {
+            guard let p = f["properties"] as? [String: Any], (p["g"] as? String) == "dd",
+                  let l = p["l"] as? String, let ic = p["ic"] as? String, let mau = p["mau"] as? String,
+                  da.insert(l).inserted else { continue }
+            style.setImage(anh(icon: ic, mauHex: mau), forName: "dd-\(l)")
         }
     }
 
@@ -422,24 +457,24 @@ private let kieuBanDoQuan = #"""
                 "text-field": ["get", "n"], "text-font": ["Noto Sans Regular"],
                 "text-size": ["interpolate", ["linear"], ["zoom"], 12, 5, 14, 6.5, 16, 8, 18, 10],
                 "text-offset": [0, 1.6], "text-anchor": "top", "text-max-width": 9, "text-optional": true},
-     "paint": {"text-color": ["match", ["get", "l"], "cong-an", "#1E3A8A", "ubnd", "#B91C1C", "xang", "#C2410C", "cho", "#92400E", "truong", "#2563EB", "y-te", "#DC2626", "ton-giao", "#7C3AED", "ngan-hang", "#047857", "sieu-thi", "#15803D", "dien-thoai", "#A16207", "dien-may", "#0369A1", "nha-thuoc", "#0E7490", "me-be", "#DB2777", "thoi-trang", "#A16207", "the-thao", "#16A34A", "nha-sach", "#9333EA", "xe-may", "#4338CA", "khach-san", "#0F766E", "#4B5563"], "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
-    {"id": "dd-quan-nho", "type": "symbol", "source": "ten", "minzoom": 16, "filter": ["all", ["==", ["get", "g"], "dd"], ["!", ["in", ["get", "l"], ["literal", ["cho", "ubnd", "truong", "cong-an", "the-thao", "ngan-hang", "xang"]]]]],
+     "paint": {"text-color": ["coalesce", ["get", "mau"], ["match", ["get", "l"], "cong-an", "#1E3A8A", "ubnd", "#B91C1C", "xang", "#C2410C", "cho", "#92400E", "truong", "#2563EB", "y-te", "#DC2626", "ton-giao", "#7C3AED", "ngan-hang", "#047857", "sieu-thi", "#15803D", "dien-thoai", "#A16207", "dien-may", "#0369A1", "nha-thuoc", "#0E7490", "me-be", "#DB2777", "thoi-trang", "#A16207", "the-thao", "#16A34A", "nha-sach", "#9333EA", "xe-may", "#4338CA", "khach-san", "#0F766E", "#4B5563"]], "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
+    {"id": "dd-quan-nho", "type": "symbol", "source": "ten", "minzoom": 16, "filter": ["all", ["==", ["get", "g"], "dd"], ["!=", ["coalesce", ["get", "lon"], 0], 1]],
      "layout": {"icon-image": ["concat", "dd-", ["get", "l"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 12.5, 0.7, 16, 1],
                 "icon-allow-overlap": true, "icon-ignore-placement": true,
                 "text-field": ["step", ["zoom"], ["get", "n"], 17, ["format", ["get", "n"], {}, ["case", ["has", "dc"], ["concat", "\n", ["get", "dc"]], ""], {"font-scale": 0.8, "text-font": ["literal", ["Noto Sans Regular"]]}]], "text-font": ["Noto Sans Bold"],
                 "text-size": ["interpolate", ["linear"], ["zoom"], 12, 5, 14, 6.5, 16, 8, 18, 10],
                 "text-offset": [0, 1.6], "text-anchor": "top", "text-max-width": 9, "text-optional": true},
-     "paint": {"text-color": ["match", ["get", "l"], "cong-an", "#1E3A8A", "ubnd", "#B91C1C", "xang", "#C2410C", "cho", "#92400E", "truong", "#2563EB", "y-te", "#DC2626", "ton-giao", "#7C3AED", "ngan-hang", "#047857", "sieu-thi", "#15803D", "dien-thoai", "#A16207", "dien-may", "#0369A1", "nha-thuoc", "#0E7490", "me-be", "#DB2777", "thoi-trang", "#A16207", "the-thao", "#16A34A", "nha-sach", "#9333EA", "xe-may", "#4338CA", "khach-san", "#0F766E", "#4B5563"], "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
+     "paint": {"text-color": ["coalesce", ["get", "mau"], ["match", ["get", "l"], "cong-an", "#1E3A8A", "ubnd", "#B91C1C", "xang", "#C2410C", "cho", "#92400E", "truong", "#2563EB", "y-te", "#DC2626", "ton-giao", "#7C3AED", "ngan-hang", "#047857", "sieu-thi", "#15803D", "dien-thoai", "#A16207", "dien-may", "#0369A1", "nha-thuoc", "#0E7490", "me-be", "#DB2777", "thoi-trang", "#A16207", "the-thao", "#16A34A", "nha-sach", "#9333EA", "xe-may", "#4338CA", "khach-san", "#0F766E", "#4B5563"]], "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
     {"id": "dd-osm-lon-ten", "type": "symbol", "source": "nen", "minzoom": 13.5, "filter": ["all", ["==", ["get", "k"], "dd"], ["in", ["get", "l"], ["literal", ["cho", "ubnd", "truong", "cong-an", "the-thao", "ngan-hang", "xang"]]]],
      "layout": {"text-field": ["get", "n"], "text-font": ["Noto Sans Regular"],
                 "text-size": ["interpolate", ["linear"], ["zoom"], 12, 5, 14, 6.5, 16, 8, 18, 10],
                 "text-variable-anchor": ["top", "bottom", "right", "left"], "text-radial-offset": 1.5, "text-max-width": 9},
-     "paint": {"text-color": ["match", ["get", "l"], "cong-an", "#1E3A8A", "ubnd", "#B91C1C", "xang", "#C2410C", "cho", "#92400E", "truong", "#2563EB", "y-te", "#DC2626", "ton-giao", "#7C3AED", "ngan-hang", "#047857", "sieu-thi", "#15803D", "dien-thoai", "#A16207", "dien-may", "#0369A1", "nha-thuoc", "#0E7490", "me-be", "#DB2777", "thoi-trang", "#A16207", "the-thao", "#16A34A", "nha-sach", "#9333EA", "xe-may", "#4338CA", "khach-san", "#0F766E", "#4B5563"], "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
-    {"id": "dd-quan-lon-ten", "type": "symbol", "source": "ten", "minzoom": 13.5, "filter": ["all", ["==", ["get", "g"], "dd"], ["in", ["get", "l"], ["literal", ["cho", "ubnd", "truong", "cong-an", "the-thao", "ngan-hang", "xang"]]]],
+     "paint": {"text-color": ["coalesce", ["get", "mau"], ["match", ["get", "l"], "cong-an", "#1E3A8A", "ubnd", "#B91C1C", "xang", "#C2410C", "cho", "#92400E", "truong", "#2563EB", "y-te", "#DC2626", "ton-giao", "#7C3AED", "ngan-hang", "#047857", "sieu-thi", "#15803D", "dien-thoai", "#A16207", "dien-may", "#0369A1", "nha-thuoc", "#0E7490", "me-be", "#DB2777", "thoi-trang", "#A16207", "the-thao", "#16A34A", "nha-sach", "#9333EA", "xe-may", "#4338CA", "khach-san", "#0F766E", "#4B5563"]], "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
+    {"id": "dd-quan-lon-ten", "type": "symbol", "source": "ten", "minzoom": 13.5, "filter": ["all", ["==", ["get", "g"], "dd"], ["==", ["coalesce", ["get", "lon"], 0], 1]],
      "layout": {"text-field": ["step", ["zoom"], ["get", "n"], 17, ["format", ["get", "n"], {}, ["case", ["has", "dc"], ["concat", "\n", ["get", "dc"]], ""], {"font-scale": 0.8, "text-font": ["literal", ["Noto Sans Regular"]]}]], "text-font": ["Noto Sans Bold"],
                 "text-size": ["interpolate", ["linear"], ["zoom"], 12, 5, 14, 6.5, 16, 8, 18, 10],
                 "text-variable-anchor": ["top", "bottom", "right", "left"], "text-radial-offset": 1.5, "text-max-width": 9},
-     "paint": {"text-color": ["match", ["get", "l"], "cong-an", "#1E3A8A", "ubnd", "#B91C1C", "xang", "#C2410C", "cho", "#92400E", "truong", "#2563EB", "y-te", "#DC2626", "ton-giao", "#7C3AED", "ngan-hang", "#047857", "sieu-thi", "#15803D", "dien-thoai", "#A16207", "dien-may", "#0369A1", "nha-thuoc", "#0E7490", "me-be", "#DB2777", "thoi-trang", "#A16207", "the-thao", "#16A34A", "nha-sach", "#9333EA", "xe-may", "#4338CA", "khach-san", "#0F766E", "#4B5563"], "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
+     "paint": {"text-color": ["coalesce", ["get", "mau"], ["match", ["get", "l"], "cong-an", "#1E3A8A", "ubnd", "#B91C1C", "xang", "#C2410C", "cho", "#92400E", "truong", "#2563EB", "y-te", "#DC2626", "ton-giao", "#7C3AED", "ngan-hang", "#047857", "sieu-thi", "#15803D", "dien-thoai", "#A16207", "dien-may", "#0369A1", "nha-thuoc", "#0E7490", "me-be", "#DB2777", "thoi-trang", "#A16207", "the-thao", "#16A34A", "nha-sach", "#9333EA", "xe-may", "#4338CA", "khach-san", "#0F766E", "#4B5563"]], "text-halo-color": "#FFFFFF", "text-halo-width": 1.5}},
     {"id": "ten-hem-nho", "type": "symbol", "source": "ten", "minzoom": 12,
      "filter": ["all", ["in", ["get", "g"], ["literal", ["nhand-tay", "nhand-osm"]]], ["!=", ["coalesce", ["get", "d"], 0], 1], ["==", ["coalesce", ["get", "h"], 0], 1]],
      "layout": {"text-field": ["get", "n"], "text-font": ["Noto Sans Bold"],
@@ -473,7 +508,7 @@ private let kieuBanDoQuan = #"""
     {"id": "dd-osm-lon", "type": "symbol", "source": "nen", "minzoom": 12.5, "filter": ["all", ["==", ["get", "k"], "dd"], ["in", ["get", "l"], ["literal", ["cho", "ubnd", "truong", "cong-an", "the-thao", "ngan-hang", "xang"]]]],
      "layout": {"icon-image": ["concat", "dd-", ["get", "l"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 12.5, 0.7, 16, 1],
                 "icon-padding": 1}},
-    {"id": "dd-quan-lon", "type": "symbol", "source": "ten", "minzoom": 12.5, "filter": ["all", ["==", ["get", "g"], "dd"], ["in", ["get", "l"], ["literal", ["cho", "ubnd", "truong", "cong-an", "the-thao", "ngan-hang", "xang"]]]],
+    {"id": "dd-quan-lon", "type": "symbol", "source": "ten", "minzoom": 12.5, "filter": ["all", ["==", ["get", "g"], "dd"], ["==", ["coalesce", ["get", "lon"], 0], 1]],
      "layout": {"icon-image": ["concat", "dd-", ["get", "l"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 12.5, 0.7, 16, 1],
                 "icon-padding": 1}},
     {"id": "quan", "type": "circle", "source": "quan",
