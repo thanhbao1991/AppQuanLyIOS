@@ -1,4 +1,5 @@
 import Combine
+import Photos
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -1006,12 +1007,21 @@ private struct ImageOrderPickerSheet: View {
     @State private var loadError: String?
     // Mở thẳng picker ảnh ngay khi sheet hiện ra, khỏi bắt bấm thêm 1 lần "Chọn ảnh" thừa.
     @State private var pickerPresented = false
+    @State private var tuLayAnh = false
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
                 if loading {
                     Spacer()
+                    if let d = images.first, let ui = UIImage(data: d) {
+                        Image(uiImage: ui).resizable().scaledToFit()
+                            .frame(maxHeight: 260)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        if tuLayAnh {
+                            Text("Ảnh chụp màn hình mới nhất").font(.footnote).foregroundColor(.textMuted)
+                        }
+                    }
                     ProgressView("Đang đọc ảnh bằng AI...")
                     Spacer()
                 } else if images.isEmpty {
@@ -1094,8 +1104,17 @@ private struct ImageOrderPickerSheet: View {
             .onChange(of: pickerItems) { items in
                 Task { await loadPicked(items) }
             }
-            .onAppear {
-                if images.isEmpty { pickerPresented = true }
+            .task {
+                // 20/12/2026 (chủ quán: khách nhắn Messenger cá nhân trên điện thoại): có ảnh chụp màn hình trong 15 phút
+                // chưa đọc → lấy luôn, khỏi mở thư viện chọn ảnh. Không có / chỉ cho phép ảnh chọn lọc → mở picker như cũ.
+                guard images.isEmpty else { return }
+                if let anh = await AnhChupManHinh.moiNhat() {
+                    tuLayAnh = true
+                    images = [anh]
+                    await process()
+                } else {
+                    pickerPresented = true
+                }
             }
         }
     }
@@ -1432,5 +1451,37 @@ private struct KhachGoiSomSheet: View {
             return item.tenSanPham
         }
         return "\(item.tenSanPham) (\(item.tenBienThe))"
+    }
+}
+
+/// Ảnh chụp màn hình mới nhất (≤ 15 phút, chưa đọc lần nào) cho "Bắt đơn từ ảnh". Cần quyền Ảnh "Toàn bộ" — app đã xin
+/// sẵn cho dọn ảnh trùng (PhotoHashMatcher); quyền "Ảnh đã chọn" thì trả nil để mở picker.
+enum AnhChupManHinh {
+    private static let khoaDaDung = "batDonAnh.anhChupDaDung"
+
+    static func moiNhat() async -> Data? {
+        var quyen = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if quyen == .notDetermined { quyen = await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
+        guard quyen == .authorized else { return nil }
+
+        let opts = PHFetchOptions()
+        opts.predicate = NSPredicate(format: "(mediaSubtypes & %d) != 0 AND creationDate > %@",
+                                     PHAssetMediaSubtype.photoScreenshot.rawValue, Date().addingTimeInterval(-15 * 60) as NSDate)
+        opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        opts.fetchLimit = 1
+        guard let asset = PHAsset.fetchAssets(with: .image, options: opts).firstObject,
+              asset.localIdentifier != UserDefaults.standard.string(forKey: khoaDaDung) else { return nil }
+
+        let data: Data? = await withCheckedContinuation { cont in
+            let ro = PHImageRequestOptions()
+            ro.isNetworkAccessAllowed = true
+            ro.deliveryMode = .highQualityFormat
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: ro) { d, _, _, _ in cont.resume(returning: d) }
+        }
+        // Ép JPEG thật (Claude kiểm media type khớp byte) — như loadPicked.
+        guard let data, let ui = UIImage(data: data), let jpeg = ui.jpegData(compressionQuality: 0.9) else { return nil }
+        // Đánh dấu đã dùng: mở lại "Bắt đơn từ ảnh" không đọc lại đúng ảnh này (tránh đơn trùng + tốn AI).
+        UserDefaults.standard.set(asset.localIdentifier, forKey: khoaDaDung)
+        return jpeg
     }
 }
