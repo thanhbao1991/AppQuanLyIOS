@@ -10,8 +10,8 @@ struct DiaChiGhim: Identifiable {
     let toaDo: CLLocationCoordinate2D
 }
 
-/// Chỗ đã ghim của địa chỉ khách trên BẢN ĐỒ QUÁN (MapLibre, có tên đường/địa danh của quán — chủ quán chọn
-/// 20/12/2026 thay Apple Map); chỉ đường thì mở Apple Maps / Google Maps; hoặc ghim lại.
+/// Chỗ đã ghim của địa chỉ khách trên BẢN ĐỒ QUÁN 7,5 km giống app khách (BanDoQuanKhach.swift — chủ quán 20/12/2026,
+/// thay Apple Map rồi thay bản 15 km); chỉ đường thì mở Apple Maps / Google Maps; hoặc ghim lại.
 struct DiaChiGhimSheet: View {
     let ghim: DiaChiGhim
     let onGhimLai: () -> Void
@@ -22,7 +22,8 @@ struct DiaChiGhimSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                BanDoGhimView(toaDo: ghim.toaDo, veLai: veLai)
+                BanDoQuanMapView(ghim: ghim.toaDo, yeuCauCanGiua: veLai)
+                    .task { await BanDoQuanDuLieu.shared.napNeuCan() }
 
                 VStack(spacing: 10) {
                     HStack(spacing: 8) {

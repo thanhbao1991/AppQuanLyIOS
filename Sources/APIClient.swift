@@ -1124,6 +1124,17 @@ actor APIClient {
         return data
     }
 
+    /// Lớp tên đường + địa danh dạng app khách (BanDoQuanKhach.swift). 304 (ETag khớp) → nil, giữ bản trên máy.
+    func getBanDoKhach(etag: String?) async -> (data: Data?, etag: String?) {
+        var req = makeRequest("/api/Map/ban-do/khach")
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.timeoutInterval = 30
+        if let etag { req.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        let (data, resp) = await send(req)
+        guard let data, !data.isEmpty, resp?.statusCode == 200 else { return (nil, nil) }
+        return (data, resp?.value(forHTTPHeaderField: "ETag"))
+    }
+
     func ganTenDuongOsm(_ body: GanTenDuongOsmRequest) async -> ActionResult {
         let req = makeRequest("/api/Map/ban-do/gan-ten", method: "PUT", body: jsonBody(body))
         return await executeAction(req)
