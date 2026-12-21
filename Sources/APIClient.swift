@@ -996,6 +996,21 @@ actor APIClient {
         return await executeAction(req).success
     }
 
+    /// Cách gọi món Bắt đơn AI vừa học, chờ chủ quán xem (việc gom trong Cần xử lý, 21/12/2026).
+    func getBatDonHocChoDuyet() async -> [BatDonHocChoDuyet]? {
+        let req = makeRequest("/api/TroLy/bat-don-hoc")
+        let (data, _) = await send(req)
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[BatDonHocChoDuyet]>.self, from: data), env.isSuccess else { return nil }
+        return env.data ?? []
+    }
+
+    func duyetBatDonHoc(rawKey: String, sanPhamBienTheId: String, dung: Bool) async -> Bool {
+        struct Body: Encodable { let rawKey: String; let sanPhamBienTheId: String; let dung: Bool }
+        let req = makeRequest("/api/TroLy/bat-don-hoc/duyet", method: "POST",
+                              body: jsonBody(Body(rawKey: rawKey, sanPhamBienTheId: sanPhamBienTheId, dung: dung)))
+        return await executeAction(req).success
+    }
+
     func danhDauCanhBao(id: String, daXuLy: Bool) async -> ActionResult {
         let req = makeRequest("/api/TroLy/canh-bao/\(id)/xu-ly", method: "POST", body: jsonBody(["daXuLy": daXuLy]))
         return await executeAction(req)

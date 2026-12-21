@@ -251,6 +251,10 @@ struct TroLyView: View {
                 if mo, cb.loai == "TenZalo", !cb.daXuLy {
                     TenZaloDuyetList { Task { await taiCanhBao() } }
                 }
+                // Việc gom "AI học cách gọi món" (21/12/2026): mỗi cách gọi Bắt đơn AI vừa học, nút Đúng / Sai.
+                if mo, cb.loai == "BatDonHoc", !cb.daXuLy {
+                    BatDonHocDuyetList { Task { await taiCanhBao() } }
+                }
 
                 if mo, let ct = cb.chiTiet, !ct.isEmpty {
                     ScrollView(.horizontal) {
@@ -329,12 +333,13 @@ struct TroLyView: View {
         case "Vi": return "wallet.pass.fill"
         case "Backup": return "externaldrive.fill.badge.exclamationmark"
         case "TenZalo": return "person.text.rectangle"
+        case "BatDonHoc": return "brain"
         default: return "server.rack"
         }
     }
 
     private static func mauLoai(_ loai: String) -> Color {
-        loai == "Loi" || loai == "Backup" ? .red : loai == "TenZalo" ? .blue : .orange
+        loai == "Loi" || loai == "Backup" ? .red : loai == "TenZalo" || loai == "BatDonHoc" ? .blue : .orange
     }
 
     private static func dongPhu(_ cb: CanhBaoHeThong) -> String {
@@ -344,6 +349,7 @@ struct TroLyView: View {
         case "Vi": ten = "Ví khách"
         case "Backup": ten = "Backup"
         case "TenZalo": ten = "Tin Zalo"
+        case "BatDonHoc": ten = "Bắt đơn AI"
         default: ten = "Máy chủ"
         }
         var parts = [ten]
@@ -903,10 +909,13 @@ struct TroLyConList: View {
                         }
                     }
                     Spacer(minLength: 8)
-                    Text(d.giaTri)
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.15), in: Capsule())
+                    // Dòng không có giá trị thì không vẽ viên thuốc xám trống (21/12/2026).
+                    if !d.giaTri.isEmpty {
+                        Text(d.giaTri)
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.15), in: Capsule())
+                    }
                 }
                 .padding(.vertical, 7)
             }
@@ -991,6 +1000,59 @@ struct TenZaloDuyetList: View {
         ds?.removeAll { $0.id == k.id }
         onXong()
     }
+}
+
+/// Cách gọi món Bắt đơn AI vừa học, chờ chủ quán xem (GET /api/TroLy/bat-don-hoc, 21/12/2026). "Đúng" giữ, "Sai" xoá
+/// (vd học nhầm vì khách đổi món). Trong lúc chờ AI vẫn dùng.
+struct BatDonHocDuyetList: View {
+    var onXong: () -> Void
+    @State private var ds: [BatDonHocChoDuyet]?
+    @State private var dangLuu: Set<String> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let ds {
+                if ds.isEmpty { Text("Đã xem hết.").font(.caption).foregroundColor(.textMuted) }
+                ForEach(ds) { h in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("\"\(h.rawKey)\" → \(h.mon)").font(.subheadline.weight(.medium))
+                        Text(h.apChoMoiKhach ? "Áp cho mọi khách" : "Khách: \(h.khach ?? "—")")
+                            .font(.caption).foregroundColor(.textMuted)
+                        HStack(spacing: 8) {
+                            Button("Đúng") { Task { await duyet(h, dung: true) } }
+                                .buttonStyle(.borderedProminent).controlSize(.small)
+                            Button("Sai, xoá", role: .destructive) { Task { await duyet(h, dung: false) } }
+                                .buttonStyle(.bordered).controlSize(.small)
+                        }
+                        .disabled(dangLuu.contains(h.id))
+                    }
+                    .padding(.vertical, 6)
+                    Divider()
+                }
+            } else {
+                ProgressView().padding(.vertical, 6)
+            }
+        }
+        .task { ds = await APIClient.shared.getBatDonHocChoDuyet() ?? [] }
+    }
+
+    private func duyet(_ h: BatDonHocChoDuyet, dung: Bool) async {
+        dangLuu.insert(h.id)
+        let ok = await APIClient.shared.duyetBatDonHoc(rawKey: h.rawKey, sanPhamBienTheId: h.sanPhamBienTheId, dung: dung)
+        dangLuu.remove(h.id)
+        guard ok else { return }
+        ds?.removeAll { $0.id == h.id }
+        onXong()
+    }
+}
+
+struct BatDonHocChoDuyet: Decodable, Identifiable {
+    let rawKey: String
+    let sanPhamBienTheId: String
+    let mon: String
+    let khach: String?
+    let apChoMoiKhach: Bool
+    var id: String { rawKey + "|" + sanPhamBienTheId }
 }
 
 struct TenZaloChoDuyet: Decodable, Identifiable {
