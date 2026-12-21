@@ -1004,10 +1004,10 @@ actor APIClient {
         return env.data ?? []
     }
 
-    func duyetBatDonHoc(rawKey: String, sanPhamBienTheId: String, dung: Bool) async -> Bool {
-        struct Body: Encodable { let rawKey: String; let sanPhamBienTheId: String; let dung: Bool }
+    func duyetBatDonHoc(rawKey: String, sanPhamBienTheId: String, dung: Bool, moiKhach: Bool) async -> Bool {
+        struct Body: Encodable { let rawKey: String; let sanPhamBienTheId: String; let dung: Bool; let moiKhach: Bool }
         let req = makeRequest("/api/TroLy/bat-don-hoc/duyet", method: "POST",
-                              body: jsonBody(Body(rawKey: rawKey, sanPhamBienTheId: sanPhamBienTheId, dung: dung)))
+                              body: jsonBody(Body(rawKey: rawKey, sanPhamBienTheId: sanPhamBienTheId, dung: dung, moiKhach: moiKhach)))
         return await executeAction(req).success
     }
 

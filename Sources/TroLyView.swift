@@ -1002,8 +1002,8 @@ struct TenZaloDuyetList: View {
     }
 }
 
-/// Cách gọi món Bắt đơn AI vừa học, chờ chủ quán xem (GET /api/TroLy/bat-don-hoc, 21/12/2026). "Đúng" giữ, "Sai" xoá
-/// (vd học nhầm vì khách đổi món). Trong lúc chờ AI vẫn dùng.
+/// Cách gọi món Bắt đơn AI vừa học, chờ chủ quán xem (GET /api/TroLy/bat-don-hoc, 21/12/2026): "Chỉ khách này" giữ riêng
+/// khách đó, "Mọi khách" áp chung, "Sai" xoá (vd học nhầm vì khách đổi món). Trong lúc chờ chỉ áp cho khách đó.
 struct BatDonHocDuyetList: View {
     var onXong: () -> Void
     @State private var ds: [BatDonHocChoDuyet]?
@@ -1016,14 +1016,20 @@ struct BatDonHocDuyetList: View {
                 ForEach(ds) { h in
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\"\(h.rawKey)\" → \(h.mon)").font(.subheadline.weight(.medium))
-                        Text(h.apChoMoiKhach ? "Áp cho mọi khách" : "Khách: \(h.khach ?? "—")")
+                        Text(h.khach.map { "Khách: \($0)" } ?? "Đơn không có khách")
                             .font(.caption).foregroundColor(.textMuted)
+                        // Chủ quán 21/12/2026: sửa món ở khách nào thường chỉ đúng khách đó → nút chính là "Chỉ khách này".
                         HStack(spacing: 8) {
-                            Button("Đúng") { Task { await duyet(h, dung: true) } }
-                                .buttonStyle(.borderedProminent).controlSize(.small)
-                            Button("Sai, xoá", role: .destructive) { Task { await duyet(h, dung: false) } }
+                            if h.khach != nil {
+                                Button("Chỉ khách này") { Task { await duyet(h, dung: true, moiKhach: false) } }
+                                    .buttonStyle(.borderedProminent).controlSize(.small)
+                            }
+                            Button("Mọi khách") { Task { await duyet(h, dung: true, moiKhach: true) } }
+                                .buttonStyle(.bordered).controlSize(.small)
+                            Button("Sai, xoá", role: .destructive) { Task { await duyet(h, dung: false, moiKhach: false) } }
                                 .buttonStyle(.bordered).controlSize(.small)
                         }
+                        .lineLimit(1)
                         .disabled(dangLuu.contains(h.id))
                     }
                     .padding(.vertical, 6)
@@ -1036,9 +1042,10 @@ struct BatDonHocDuyetList: View {
         .task { ds = await APIClient.shared.getBatDonHocChoDuyet() ?? [] }
     }
 
-    private func duyet(_ h: BatDonHocChoDuyet, dung: Bool) async {
+    private func duyet(_ h: BatDonHocChoDuyet, dung: Bool, moiKhach: Bool) async {
         dangLuu.insert(h.id)
-        let ok = await APIClient.shared.duyetBatDonHoc(rawKey: h.rawKey, sanPhamBienTheId: h.sanPhamBienTheId, dung: dung)
+        let ok = await APIClient.shared.duyetBatDonHoc(rawKey: h.rawKey, sanPhamBienTheId: h.sanPhamBienTheId, dung: dung,
+                                                       moiKhach: moiKhach)
         dangLuu.remove(h.id)
         guard ok else { return }
         ds?.removeAll { $0.id == h.id }
