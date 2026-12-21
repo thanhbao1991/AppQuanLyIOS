@@ -350,6 +350,8 @@ enum ThongBaoNoiBoFormatting {
         case "NhaTraNo": return "Nhã báo, khách trả nợ"
         case "NhaChuyenKhoan": return "Nhã báo, khách chuyển khoản"
         case "Admin": return "Hệ thống"
+        case "TinNhanMessenger": return "Messenger"
+        case "TinNhanPage": return "Tin nhắn Page"
         default: return "Thông báo"
         }
     }
@@ -376,6 +378,7 @@ enum ThongBaoNoiBoFormatting {
         case "DuyKhanh", "DuyKhanhGhiNo", "DuyKhanhTraNo", "DuyKhanhChuyenKhoan",
              "NhaGhiNo", "NhaTraNo", "NhaChuyenKhoan": return "person.fill"
         case "Admin": return "gearshape.fill"
+        case "TinNhanMessenger", "TinNhanPage": return "message.fill"
         default: return "bell.fill"
         }
     }
