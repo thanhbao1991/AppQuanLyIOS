@@ -743,7 +743,8 @@ struct HoaDonCreateFormView: View {
 
     private func applyPresets() async {
         if let presetKhachHangId, let kh = await APIClient.shared.getKhachHangById(presetKhachHangId) {
-            selectKhach(kh)
+            // Khách do hệ thống tự nhận (SĐT/QR/liên kết Page) — nhân viên chưa xác nhận → KHÔNG học alias.
+            selectKhach(kh, hocAlias: false)
         }
         if let presetTenSanPham, !presetTenSanPham.isEmpty {
             quickAddFavorite(KhachHangFavoriteItemDto(tenSanPham: presetTenSanPham, tenBienThe: presetTenBienThe ?? ""))
@@ -816,12 +817,14 @@ struct HoaDonCreateFormView: View {
         }
     }
 
-    private func selectKhach(_ kh: KhachHangDto) {
+    private func selectKhach(_ kh: KhachHangDto, hocAlias: Bool = true) {
         // 25/9: nếu đang chọn từ danh sách gợi ý tự động của "Bắt đơn từ ảnh" (khachSearchText vẫn
         // còn nguyên = presetTenKhach, user chưa tự gõ tìm lại) VÀ tên thật khác tên AI đọc được
         // (khách đổi tên hiển thị Messenger/Zalo) — học alias để lần sau AI đọc đúng tên hiển thị đó
         // là gợi ý thẳng đúng khách này luôn. Chạy nền, không chặn UI, không quan tâm kết quả.
-        if let presetTenKhach, !presetTenKhach.isEmpty,
+        // 21/12/2026: chỉ học khi NHÂN VIÊN bấm chọn — khách tự điền sẵn từng là liên kết Page sai (Kim Huê) và
+        // alias "Nguyễn Thanh Thảo" = Kim Huê tự sinh lại, xoá liên kết rồi vẫn hiện sai.
+        if hocAlias, let presetTenKhach, !presetTenKhach.isEmpty,
            khachSearchText == presetTenKhach, presetTenKhach != kh.ten {
             Task { await APIClient.shared.learnKhachHangAlias(rawText: presetTenKhach, khachHangId: kh.id) }
         }
