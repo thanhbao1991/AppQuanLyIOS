@@ -138,6 +138,9 @@ struct HoaDonDetailView: View {
         /// Trả bằng Xu: số Xu sẽ trừ (đã tính min(còn lại, Xu hiện có)) + tên khách để xác nhận đúng người.
         case xu(soXu: Double, ten: String, conThu: Double, khongHoanDuoc: Bool)
         case hoanXu(soXu: Double, ten: String, conThu: Double)
+        /// Voucher tháng (từ 01/01/2027 thay Xu tháng): áp hộ / gỡ.
+        case voucherThang(soTien: Double, ten: String)
+        case boVoucherThang(ten: String)
         /// Đứng tại nhà khách: lưu GPS máy vào địa chỉ này của khách (app khách + shipper dùng lại).
         case toaDo(diaChi: String, khachHangId: String)
 
@@ -153,6 +156,8 @@ struct HoaDonDetailView: View {
             case .ship(let name): return "ship-\(name)"
             case .xu: return "xu"
             case .hoanXu: return "hoanXu"
+            case .voucherThang: return "voucherThang"
+            case .boVoucherThang: return "boVoucherThang"
             case .toaDo: return "toaDo"
             }
         }
@@ -176,6 +181,10 @@ struct HoaDonDetailView: View {
                 return cau
             case .hoanXu(let soXu, let ten, let conThu):
                 return "Hoàn \(HoaDonDetailView.soXu(soXu)) Xu về ví của \(ten)? Đơn sẽ còn \(HoaDonFormatting.money(conThu)) phải thu."
+            case .voucherThang(let soTien, let ten):
+                return "Áp voucher tháng của \(ten), giảm \(HoaDonFormatting.money(soTien))? Mỗi tháng chỉ dùng 1 lần."
+            case .boVoucherThang(let ten):
+                return "Gỡ voucher tháng khỏi đơn? Voucher trả lại cho \(ten)."
             }
         }
 
@@ -188,6 +197,8 @@ struct HoaDonDetailView: View {
             case .xu: return "Trừ Xu"
             case .toaDo: return "Lưu vị trí"
             case .hoanXu: return "Hoàn Xu"
+            case .voucherThang: return "Áp voucher"
+            case .boVoucherThang: return "Gỡ voucher"
             default: return "Xác nhận"
             }
         }
@@ -268,6 +279,7 @@ struct HoaDonDetailView: View {
                     }
                     infoRow("Thành tiền", HoaDonFormatting.money(d.thanhTien))
                     congTacXu(d)
+                    nutVoucherThang(d)
                     if d.daThu > 0 {
                         // Thu 1 phương thức: ghi rõ ngay trước số tiền (chủ quán 01/12/2026); nhiều phương thức thì tách dòng bên dưới.
                         let cach = paymentBreakdown(d)
@@ -733,7 +745,7 @@ struct HoaDonDetailView: View {
             }
             if let xu = xuApp {
                 (Text("\(Self.soXu(xu.xuHienTai)) Xu").bold().foregroundColor(.brandPrimary)
-                 + Text(xu.xuTichLuy > 0 ? " · +\(Self.soXu(xu.xuTichLuy))" : "").foregroundColor(.textMuted))
+                 + Text(xu.xuTichLuy > 0 ? " · \(Self.soXu(xu.xuTichLuy)) điểm" : "").foregroundColor(.textMuted))
                     .font(.caption)
                     .lineLimit(1)
             }
@@ -791,6 +803,39 @@ struct HoaDonDetailView: View {
                 }
             }
             .tint(Self.xuChu)
+            .disabled(busy)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(Self.xuNen)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Self.xuVien, lineWidth: 1.2))
+        }
+    }
+
+    /// Voucher tháng (chủ quán 22/12/2026 — từ 01/01/2027 thay Xu tháng): khách CHƯA có app thì nhân viên áp hộ ở đây.
+    /// Đơn đã gắn voucher tháng (lyDoGiamGia = tên voucher do backend trả) thì hiện nút gỡ (bấm nhầm).
+    @ViewBuilder
+    private func nutVoucherThang(_ d: HoaDonDetailDto) -> some View {
+        let ten = d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : "khách"
+        let daAp = d.lyDoGiamGia?.contains("Quà Tích Luỹ Tháng") == true
+        let soTien = min(xuApp?.voucherThang ?? 0, d.conLai)
+        if daAp || (soTien > 0 && d.phanLoai != "App" && d.phanLoai != "Mh" && d.phanLoai != "AppDatHang"
+                    && (d.lyDoGiamGia ?? "").hasPrefix("Voucher") == false) {
+            Button {
+                guard !busy else { return }
+                pendingAction = daAp ? .boVoucherThang(ten: ten) : .voucherThang(soTien: soTien, ten: ten)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "ticket.fill").font(.title3).foregroundColor(Self.xuChu)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(daAp ? "Đã áp voucher tháng" : "Voucher tháng \(HoaDonFormatting.money(soTien))")
+                            .font(.subheadline.bold()).foregroundColor(Self.xuChu)
+                        Text(daAp ? "Chạm để gỡ (bấm nhầm)" : "Chạm để áp cho khách")
+                            .font(.caption.weight(.semibold)).foregroundColor(Self.xuChu.opacity(0.85))
+                    }
+                    Spacer()
+                }
+            }
+            .buttonStyle(.plain)
             .disabled(busy)
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(Self.xuNen)
@@ -913,6 +958,10 @@ struct HoaDonDetailView: View {
             await run { await APIClient.shared.thuXu(hoaDonId: hoaDonId, soXu: soXu) }
         case .hoanXu:
             await run { await APIClient.shared.hoanXu(hoaDonId: hoaDonId) }
+        case .voucherThang:
+            await run { await APIClient.shared.apVoucherThang(hoaDonId: hoaDonId) }
+        case .boVoucherThang:
+            await run { await APIClient.shared.boVoucherThang(hoaDonId: hoaDonId) }
         case .toaDo(let diaChi, let khachHangId):
             await luuToaDo(diaChi: diaChi, khachHangId: khachHangId)
         }

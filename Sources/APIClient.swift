@@ -1484,6 +1484,15 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    /// Áp voucher tháng hộ khách chưa có app (từ 01/01/2027 thay Xu tháng) — server tự tính số tiền. Gỡ = DELETE.
+    func apVoucherThang(hoaDonId: String) async -> ActionResult {
+        await executeAction(makeRequest("/api/HoaDon/\(hoaDonId)/voucher-thang", method: "PUT"))
+    }
+
+    func boVoucherThang(hoaDonId: String) async -> ActionResult {
+        await executeAction(makeRequest("/api/HoaDon/\(hoaDonId)/voucher-thang", method: "DELETE"))
+    }
+
     /// Gạt tắt công tắc Xu: hoàn RIÊNG phần Xu nhân viên đã trừ hôm nay, không đụng khoản thu khác.
     func hoanXu(hoaDonId: String) async -> ActionResult {
         let req = makeRequest("/api/HoaDon/\(hoaDonId)/xu", method: "DELETE")
