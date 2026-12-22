@@ -816,7 +816,7 @@ struct HoaDonDetailView: View {
     @ViewBuilder
     private func nutVoucherThang(_ d: HoaDonDetailDto) -> some View {
         let ten = d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : "khách"
-        let daAp = d.lyDoGiamGia?.contains("Quà Tích Luỹ Tháng") == true
+        let daAp = d.lyDoGiamGia?.contains("Tích Điểm Tháng") == true || d.lyDoGiamGia?.contains("Quà Tích Luỹ Tháng") == true
         let soTien = min(xuApp?.voucherThang ?? 0, d.conLai)
         if daAp || (soTien > 0 && d.phanLoai != "App" && d.phanLoai != "Mh" && d.phanLoai != "AppDatHang"
                     && (d.lyDoGiamGia ?? "").hasPrefix("Voucher") == false) {
