@@ -149,7 +149,16 @@ private struct ThongBaoNoiBoRowView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            IconBadge(symbol: ThongBaoNoiBoFormatting.icon(item.loai), color: ThongBaoNoiBoFormatting.mau(item.loai))
+            if let anh = ThongBaoNoiBoFormatting.anhNguon(item.loai) {
+                // Tin nhắn khách: icon đúng nguồn (Messenger / Meta Business Suite cho Page) — chủ quán 22/12/2026.
+                Image(anh)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 36, height: 36)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            } else {
+                IconBadge(symbol: ThongBaoNoiBoFormatting.icon(item.loai), color: ThongBaoNoiBoFormatting.mau(item.loai))
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
@@ -356,6 +365,15 @@ enum ThongBaoNoiBoFormatting {
         }
     }
 
+    /// Ảnh logo nguồn tin nhắn (Assets) thay cho icon tròn — nil = dùng IconBadge thường.
+    static func anhNguon(_ loai: String) -> String? {
+        switch loai {
+        case "TinNhanMessenger": return "IconMessenger"
+        case "TinNhanPage": return "IconPage"
+        default: return nil
+        }
+    }
+
     /// Icon emoji theo loại thông báo, thay cho chấm màu `mau` cũ. Loại lạ rơi về 🔔.
     static func icon(_ loai: String) -> String {
         switch loai {
@@ -402,6 +420,7 @@ enum ThongBaoNoiBoFormatting {
         case "ThanhToan": return .successColor
         case "DangGiaoHang": return Color(red: 0.45, green: 0.30, blue: 0.80)
         case "Admin": return .textMuted
+        case "TinNhanMessenger", "TinNhanPage": return Color(red: 0, green: 0.52, blue: 1)
         default: return .brandPrimary
         }
     }
