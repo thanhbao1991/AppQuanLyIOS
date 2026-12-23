@@ -449,7 +449,7 @@ final class TenMienKiemTra: ObservableObject {
     @Published var dangSua = false
     /// Khác chuẩn nhưng mọi tên vẫn chạy (vd đã chuyển sang máy chủ mới) → không báo đỏ, không sửa.
     @Published var khacChuanVanChay = false
-    private var ip: String?
+    @Published private(set) var ip: String?
     /// Tên khác chuẩn VÀ đang hỏng thật — chỉ những tên này được sửa.
     private var tenHong: Set<String> = []
 
@@ -522,6 +522,15 @@ final class TenMienKiemTra: ObservableObject {
     var soNgayCon: Int? {
         guard let h = hetHan else { return nil }
         return Calendar.current.dateComponents([.day], from: Date(), to: h).day
+    }
+    /// Một chữ cho dòng "Cloudflare báo" trong mục kỹ thuật.
+    var dnsChu: String {
+        if !coToken { return "Chưa nhập token" }
+        if duPhong { return "Đang trỏ máy dự phòng" }
+        if dnsOn == false { return "Sai" }
+        if khacChuanVanChay { return "Khác lúc đầu, vẫn chạy" }
+        if dnsOn == true { return "Đúng" }
+        return loi == nil ? "Đang kiểm tra…" : "Không đọc được"
     }
     var hetHanChu: String {
         guard let h = hetHan else { return "" }
@@ -659,24 +668,27 @@ struct TenMienView: View {
             }
 
             Section {
+                // Cùng khung với màn Máy chủ (chủ quán 23/12/2026: "hai bên chưa đồng bộ"):
+                // dòng thông tin → mở trang → Sửa/Xoá API → ghi chú ngắn.
                 DisclosureGroup("Dành cho người kỹ thuật") {
+                    dongKyThuat("Cloudflare báo", kt.dnsChu)
+                    if let ip = kt.ip { dongKyThuat("Trỏ tới", ip) }
+                    if !kt.hetHanChu.isEmpty { dongKyThuat("Tên miền hết hạn", kt.hetHanChu) }
                     Button {
                         openURL(Self.trangCloudflare)
                     } label: {
                         Label("Mở trang Cloudflare", systemImage: "globe")
                     }
-                    Button(coToken ? "Sửa Cloudflare API token" : "Nhập Cloudflare API token") { nhapToken = true }
+                    Button(coToken ? "Sửa Cloudflare API" : "Nhập Cloudflare API") { nhapToken = true }
                     if coToken {
-                        Button("Xoá token khỏi máy này", role: .destructive) {
+                        Button("Xoá Cloudflare API khỏi máy này", role: .destructive) {
                             CloudflareToken.xoa(); coToken = false
                             Task { await kt.tai() }
                         }
                     }
-                    Text("Hạn lấy từ cơ quan quản lý .com (RDAP Verisign). Bản ghi chuẩn: api, appdathang, open = A → IP máy chủ " +
-                         "(Contabo báo), bật proxy. Chỉ sửa tên đang hỏng thật (khác chuẩn mà vẫn chạy thì để yên); máy dev đang chạy " +
-                         "dự phòng (dr.denncoffee.com/health = 200) hoặc Contabo báo máy chủ tắt thì không sửa; CNAME tunnel " +
-                         "không bao giờ đụng. Token cần quyền Zone Read + " +
-                         "DNS Edit cho denncoffee.com. Laptop quầy và máy dev cũng tự kiểm tra + sửa luân phiên 5 phút/lần.")
+                    // Quy tắc sửa chi tiết: đầu file scripts/canh-vps-contabo.ps1 (repo chính).
+                    Text("Laptop quầy và máy dev tự kiểm tra và sửa tên miền (5 phút/lần). " +
+                         "Token Cloudflare cần quyền Zone Read + DNS Edit cho denncoffee.com.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
@@ -790,6 +802,7 @@ struct MayChuContaboView: View {
     @State private var suaApi = false
     @State private var suaThanhToan = false
 
+    private static let trangContabo = URL(string: "https://my.contabo.com/")!
     private static let trangThanhToan = URL(string: "https://my.contabo.com/account/billing/invoices")!
 
     var body: some View {
@@ -823,15 +836,20 @@ struct MayChuContaboView: View {
                         if let g = t.tenGoi { dong("Gói", g) }
                     }
                     dong("Thẻ hết hạn", String(format: "%02d/%d", tt.hanTheThang, tt.hanTheNam))
-                    Button("Sửa lịch trừ tiền / thẻ") { suaThanhToan = true }
-                    Button(info?.daDu == true ? "Sửa thông tin Contabo API" : "Nhập thông tin Contabo API") { suaApi = true }
+                    Button {
+                        openURL(Self.trangContabo)
+                    } label: {
+                        Label("Mở trang Contabo", systemImage: "globe")
+                    }
+                    Button(info?.daDu == true ? "Sửa Contabo API" : "Nhập Contabo API") { suaApi = true }
                     if info != nil {
-                        Button("Xoá thông tin API khỏi máy này", role: .destructive) {
+                        Button("Xoá Contabo API khỏi máy này", role: .destructive) {
                             ContaboApiInfo.xoa(); info = nil; kt.trangThai = nil
                         }
                     }
-                    Text("Laptop quầy và máy dev tự bật lại máy chủ khi Contabo tắt (5 phút/lần). Trang thanh toán: " +
-                         "Top Up Balance để nạp sẵn số dư, Add new Payment Method để thêm thẻ/PayPal dự phòng.")
+                    Button("Sửa lịch trừ tiền / thẻ") { suaThanhToan = true }
+                    Text("Laptop quầy và máy dev tự kiểm tra và bật lại máy chủ (5 phút/lần). " +
+                         "Trang thanh toán: Top Up Balance để nạp sẵn số dư, Add new Payment Method để thêm thẻ dự phòng.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
@@ -851,14 +869,17 @@ struct MayChuContaboView: View {
         }
     }
 
-    private func dong(_ trai: String, _ phai: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(trai).foregroundColor(.secondary)
-            Spacer(minLength: 12)
-            Text(phai).multilineTextAlignment(.trailing)
-        }
-        .font(.subheadline)
+    private func dong(_ trai: String, _ phai: String) -> some View { dongKyThuat(trai, phai) }
+}
+
+/// Dòng "nhãn — giá trị" trong mục "Dành cho người kỹ thuật" (dùng chung màn Máy chủ + Tên miền).
+func dongKyThuat(_ trai: String, _ phai: String) -> some View {
+    HStack(alignment: .firstTextBaseline) {
+        Text(trai).foregroundColor(.secondary)
+        Spacer(minLength: 12)
+        Text(phai).multilineTextAlignment(.trailing)
     }
+    .font(.subheadline)
 }
 
 
