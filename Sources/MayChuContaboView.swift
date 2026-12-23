@@ -352,6 +352,49 @@ struct TenMienDong: View {
     }
 }
 
+/// Màn chi tiết tên miền — tách riêng khỏi màn Máy chủ (chủ quán 23/12/2026).
+struct TenMienView: View {
+    @Environment(\.openURL) private var openURL
+    private static let trangCloudflare = URL(string: "https://dash.cloudflare.com/")!
+
+    var body: some View {
+        List {
+            Section {
+                TenMienDong().padding(.vertical, 6)
+            } footer: {
+                Text("Tên miền là địa chỉ để app khách, app quản lý và máy quầy tìm tới máy chủ. Hết hạn thì mọi app ngừng chạy.")
+            }
+
+            Section("Tiền tên miền") {
+                Text("Trả qua Cloudflare, mỗi năm \(TenMien.gia), tự trừ thẻ \(TenMien.the) khoảng ngày 30/09. Không cần làm gì.")
+                    .font(.subheadline)
+            }
+
+            Section {
+                DisclosureGroup("Dành cho người kỹ thuật") {
+                    Button {
+                        openURL(Self.trangCloudflare)
+                    } label: {
+                        Label("Mở trang tên miền Cloudflare", systemImage: "globe")
+                    }
+                    Text("Ngày hết hạn lấy trực tiếp từ cơ quan quản lý .com (RDAP Verisign). Cloudflare tự gia hạn; " +
+                         "hoá đơn ở Manage Account → Billing → Invoices.")
+                        .font(.footnote).foregroundColor(.secondary)
+                }
+            }
+        }
+        .navigationTitle("Tên miền")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Dòng tên miền trong Trợ lý ảo.
+struct TenMienRow: View {
+    var body: some View {
+        NavigationLink { TenMienView() } label: { TenMienDong() }
+    }
+}
+
 /// Nhắc giữ tiền trong thẻ (chủ quán 23/12/2026: "nhắc vợ tôi nhớ duy trì tiền trong thẻ").
 /// Thẻ Visa ••2608 bị trừ tự động: máy chủ Contabo ~254.000đ/tháng (ngày 23), tên miền ~281.000đ/năm (30/09),
 /// Apple Developer ~2.299.000đ/năm (cuối tháng 9) → tháng 9 trừ nhiều nhất ~2,9 triệu.
@@ -418,16 +461,6 @@ struct MayChuContaboView: View {
             Section {
                 MayChuTrangThaiCard(kt: kt) { suaApi = true }
                     .padding(.vertical, 6)
-            }
-
-            Section { NhacTienTheDong().padding(.vertical, 4) }
-
-            Section {
-                TenMienDong()
-                Text("Trả qua Cloudflare, mỗi năm \(TenMien.gia), tự trừ thẻ \(TenMien.the).")
-                    .font(.subheadline)
-            } header: {
-                Text("Tên miền (địa chỉ của app)")
             }
 
             Section("Tiền thuê máy chủ") {

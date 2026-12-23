@@ -129,7 +129,10 @@ struct TroLyView: View {
 
             // Máy chủ Contabo (chủ quán 23/12/2026): chỉ admin; không phụ thuộc backend — backend chết vẫn hiện để bật lại.
             if Prefs.lastTaiKhoan.lowercased() == "admin" {
-                Section { MayChuContaboRow() }
+                Section {
+                    MayChuContaboRow()
+                    TenMienRow()
+                }
             }
 
             if let canhBao {

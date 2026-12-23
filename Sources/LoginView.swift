@@ -20,6 +20,7 @@ struct LoginView: View {
     /// được từ đây. Chỉ hiện khi máy này đã nhập thông tin Contabo API (Keychain) — máy nhân viên không thấy.
     @State private var moMayChu = false
     @StateObject private var mayChu = MayChuKiemTra()
+    @State private var moTenMien = false
     @State private var loading = false
     @State private var errorText: String?
     @FocusState private var focusedField: Field?
@@ -99,7 +100,12 @@ struct LoginView: View {
                         }
                         .modifier(TheTrang())
 
-                        TenMienDong().modifier(TheTrang())
+                        VStack(alignment: .trailing, spacing: 8) {
+                            TenMienDong()
+                            Button("Chi tiết") { moTenMien = true }
+                                .font(.footnote)
+                        }
+                        .modifier(TheTrang())
 
                         NhacTienTheDong().modifier(TheTrang())
                     }
@@ -119,6 +125,12 @@ struct LoginView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { moMayChu = false } } }
             }
             .onDisappear { Task { await mayChu.tai() } }
+        }
+        .sheet(isPresented: $moTenMien) {
+            NavigationStack {
+                TenMienView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { moTenMien = false } } }
+            }
         }
         .task {
             if !manualMode && !RuntimeEnv.isRunningUnitTests {
