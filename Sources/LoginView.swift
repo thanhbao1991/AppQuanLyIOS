@@ -7,6 +7,9 @@ struct LoginView: View {
     // code nữa (repo public). Chưa lưu thì để trống, màn hình hiện form gõ tay.
     @State private var matKhau = MatKhauDaLuu.lay(Prefs.lastTaiKhoan) ?? ""
     @State private var showMatKhau = false
+    /// Mở ô Máy chủ Contabo ngay từ màn đăng nhập (23/12/2026): máy chủ chết thì không đăng nhập được nên phải vào
+    /// được từ đây. Chỉ hiện khi máy này đã nhập thông tin Contabo API (Keychain) — máy nhân viên không thấy.
+    @State private var moMayChu = false
     @State private var loading = false
     @State private var errorText: String?
     @FocusState private var focusedField: Field?
@@ -28,6 +31,7 @@ struct LoginView: View {
             // ScrollView (thay vì VStack trần) để SwiftUI tự tránh bàn phím - VStack đứng riêng
             // trong ZStack KHÔNG được hệ thống tự đẩy lên khi bàn phím hiện.
             ScrollView {
+                VStack(spacing: 0) {
                 VStack(spacing: 0) {
                     Spacer(minLength: 40)
 
@@ -73,6 +77,25 @@ struct LoginView: View {
                 .padding(28)
                 .frame(maxWidth: 400)
                 .frame(maxWidth: .infinity)
+
+                if ContaboApiInfo.lay()?.daDu == true || errorText != nil {
+                    Button { moMayChu = true } label: {
+                        Label("Máy chủ Contabo", systemImage: "server.rack")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Color.white.opacity(0.18), in: Capsule())
+                    }
+                    .padding(.bottom, 24)
+                }
+                }
+            }
+        }
+        .sheet(isPresented: $moMayChu) {
+            NavigationStack {
+                MayChuContaboView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { moMayChu = false } } }
             }
         }
         .task {
