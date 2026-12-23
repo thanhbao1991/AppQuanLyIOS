@@ -10,6 +10,7 @@ struct LoginView: View {
     /// Mở ô Máy chủ Contabo ngay từ màn đăng nhập (23/12/2026): máy chủ chết thì không đăng nhập được nên phải vào
     /// được từ đây. Chỉ hiện khi máy này đã nhập thông tin Contabo API (Keychain) — máy nhân viên không thấy.
     @State private var moMayChu = false
+    @StateObject private var mayChu = MayChuKiemTra()
     @State private var loading = false
     @State private var errorText: String?
     @FocusState private var focusedField: Field?
@@ -79,15 +80,21 @@ struct LoginView: View {
                 .frame(maxWidth: .infinity)
 
                 if ContaboApiInfo.lay()?.daDu == true || errorText != nil {
-                    Button { moMayChu = true } label: {
-                        Label("Máy chủ Contabo", systemImage: "server.rack")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 10)
-                            .background(Color.white.opacity(0.18), in: Capsule())
+                    // Thẻ máy chủ (chủ quán 23/12/2026: "làm đơn giản thôi"): trạng thái + nút Bật (mờ khi ổn).
+                    VStack(alignment: .trailing, spacing: 8) {
+                        MayChuTrangThaiCard(kt: mayChu) { moMayChu = true }
+                        Button("Chi tiết") { moMayChu = true }
+                            .font(.footnote)
                     }
+                    .padding(20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 24)
+                            .fill(Color(.secondarySystemGroupedBackground))
+                    )
+                    .padding(.horizontal, 28)
+                    .frame(maxWidth: 456)
                     .padding(.bottom, 24)
+                    .task { await mayChu.tai() }
                 }
                 }
             }
@@ -97,6 +104,7 @@ struct LoginView: View {
                 MayChuContaboView()
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { moMayChu = false } } }
             }
+            .onDisappear { Task { await mayChu.tai() } }
         }
         .task {
             if !manualMode && !RuntimeEnv.isRunningUnitTests {

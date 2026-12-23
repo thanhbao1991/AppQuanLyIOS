@@ -168,9 +168,115 @@ enum ContaboAPI {
     }
 }
 
+/// Kiểm tra + bật máy chủ, dùng chung cho màn đăng nhập, dòng Trợ lý ảo và màn chi tiết.
+/// Chữ viết cho người không rành kỹ thuật (chủ quán 23/12/2026: "vợ tôi phải hiểu được").
+@MainActor
+final class MayChuKiemTra: ObservableObject {
+    @Published var backendSong: Bool?
+    @Published var trangThai: ContaboTrangThai?
+    @Published var loi: String?
+    @Published var thongBao: String?
+    @Published var dangBat = false
+
+    var coThongTinApi: Bool { ContaboApiInfo.lay()?.daDu == true }
+    var on: Bool { backendSong == true }
+    var dangTat: Bool { trangThai?.status.lowercased() == "stopped" }
+    var biHuy: Bool { !(trangThai?.cancelDate ?? "").isEmpty }
+
+    var tieuDe: String {
+        if dangBat { return "Đang bật máy chủ…" }
+        if backendSong == nil { return "Đang kiểm tra máy chủ…" }
+        if on { return "Máy chủ đang chạy bình thường" }
+        return dangTat ? "Máy chủ đang TẮT" : "Máy chủ KHÔNG trả lời"
+    }
+
+    var mau: Color { backendSong == nil || dangBat ? .orange : (on ? .green : .red) }
+
+    func tai() async {
+        loi = nil
+        async let song = ContaboAPI.backendSong()
+        if let i = ContaboApiInfo.lay(), i.daDu {
+            do { trangThai = try await ContaboAPI.trangThai(i) } catch { loi = error.localizedDescription }
+        }
+        backendSong = await song
+    }
+
+    func bat() async {
+        guard let i = ContaboApiInfo.lay(), i.daDu else { return }
+        dangBat = true
+        thongBao = nil
+        loi = nil
+        defer { dangBat = false }
+        await tai()
+        if on { thongBao = "Máy chủ đã chạy lại rồi."; return }
+        if !dangTat {
+            // Contabo báo máy vẫn bật — chỉ phần mềm chưa trả lời; gửi lệnh bật cũng vô ích.
+            thongBao = "Máy chủ vẫn đang bật, chỉ phần mềm chưa trả lời. Chờ khoảng 5 phút rồi xem lại; vẫn vậy thì nhờ người kỹ thuật."
+            return
+        }
+        do { try await ContaboAPI.bat(i) } catch { loi = error.localizedDescription; return }
+        thongBao = "Đã gửi lệnh bật. Chờ 2–5 phút, máy sẽ tự báo khi xong."
+        // Tự hỏi lại mỗi 20 giây trong ~6 phút — không bắt người dùng phải biết kéo để tải lại.
+        for _ in 0..<18 {
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            await tai()
+            if on { thongBao = "Máy chủ đã chạy lại."; return }
+        }
+        thongBao = "Đã chờ 6 phút mà máy chủ chưa trả lời. Bấm Bật lần nữa hoặc nhờ người kỹ thuật."
+    }
+}
+
+/// Thẻ trạng thái + nút Bật. Nút sáng (đỏ) khi máy chủ có vấn đề, mờ khi máy ổn.
+struct MayChuTrangThaiCard: View {
+    @ObservedObject var kt: MayChuKiemTra
+    /// Chưa nhập thông tin Contabo API mà bấm Bật → mở chỗ nhập.
+    var canNhapApi: () -> Void = {}
+    @State private var hoiBat = false
+
+    private var nutSang: Bool { kt.backendSong == false && !kt.dangBat }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Circle().fill(kt.mau).frame(width: 14, height: 14)
+                Text(kt.tieuDe).font(.headline)
+                Spacer(minLength: 0)
+            }
+            if kt.biHuy {
+                Text("Contabo báo hợp đồng thuê bị HUỶ — nhờ người kỹ thuật ngay.")
+                    .font(.subheadline.weight(.semibold)).foregroundColor(.red)
+            }
+            Button {
+                if kt.coThongTinApi { hoiBat = true } else { canNhapApi() }
+            } label: {
+                HStack {
+                    if kt.dangBat { ProgressView().tint(.white) } else { Image(systemName: "power") }
+                    Text(kt.dangBat ? "Đang bật…" : "Bật máy chủ")
+                }
+                .font(.headline)
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(Color.red, in: RoundedRectangle(cornerRadius: 14))
+                .opacity(nutSang ? 1 : 0.3)
+            }
+            .buttonStyle(.plain)
+            .disabled(!nutSang)
+            if let t = kt.thongBao { Text(t).font(.subheadline).foregroundColor(.secondary) }
+            if let l = kt.loi, !kt.on { Text(l).font(.footnote).foregroundColor(.red) }
+        }
+        .confirmationDialog("Bật máy chủ?", isPresented: $hoiBat, titleVisibility: .visible) {
+            Button("Bật máy chủ") { Task { await kt.bat() } }
+            Button("Huỷ", role: .cancel) {}
+        } message: {
+            Text("Máy chủ mất khoảng 2–5 phút để chạy lại.")
+        }
+    }
+}
+
 /// Dòng tóm tắt trong Trợ lý ảo.
 struct MayChuContaboRow: View {
-    @State private var backendSong: Bool?
+    @StateObject private var kt = MayChuKiemTra()
     @State private var tt = ContaboThanhToan.lay()
 
     var body: some View {
@@ -178,41 +284,33 @@ struct MayChuContaboRow: View {
             HStack(spacing: 12) {
                 Image(systemName: "server.rack")
                     .font(.title3)
-                    .foregroundColor(mau)
+                    .foregroundColor(theSapHet ? .red : kt.mau)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Máy chủ Contabo").font(.subheadline.weight(.semibold))
-                    Text(dongPhu).font(.caption).foregroundColor(backendSong == false || theSapHet ? .red : .secondary)
+                    Text("Máy chủ").font(.subheadline.weight(.semibold))
+                    Text(dongPhu).font(.caption).foregroundColor(kt.backendSong == false || theSapHet ? .red : .secondary)
                 }
             }
         }
         .task {
             tt = ContaboThanhToan.lay()
-            backendSong = await ContaboAPI.backendSong()
+            await kt.tai()
         }
     }
 
     private var theSapHet: Bool { (tt.soNgayConThe ?? 999) < 60 }
-    private var mau: Color { backendSong == false || theSapHet ? .red : (backendSong == true ? .green : .secondary) }
     private var dongPhu: String {
-        if backendSong == false { return "Máy chủ KHÔNG trả lời — bấm để xem / bật lại" }
-        if theSapHet { return "Thẻ trừ tiền sắp hết hạn — đổi thẻ ngay" }
-        let f = DateFormatter(); f.dateFormat = "dd/MM"
-        return (backendSong == true ? "Đang chạy" : "Đang kiểm tra…") + " · trừ \(tt.giaThang) ngày \(f.string(from: tt.lanTruKeTiep))"
+        if kt.backendSong == false { return kt.tieuDe + " — bấm để bật lại" }
+        if theSapHet { return "Thẻ trả tiền máy chủ sắp hết hạn" }
+        return kt.tieuDe
     }
 }
 
 struct MayChuContaboView: View {
     @Environment(\.openURL) private var openURL
+    @StateObject private var kt = MayChuKiemTra()
     @State private var info = ContaboApiInfo.lay()
     @State private var tt = ContaboThanhToan.lay()
-    @State private var trangThai: ContaboTrangThai?
-    @State private var backendSong: Bool?
-    @State private var loi: String?
-    @State private var dangTai = false
-    @State private var dangBat = false
-    @State private var hoiBat = false
-    @State private var thongBao: String?
     @State private var suaApi = false
     @State private var suaThanhToan = false
 
@@ -220,82 +318,55 @@ struct MayChuContaboView: View {
 
     var body: some View {
         List {
-            Section("Trạng thái") {
-                dong("Backend (api.denncoffee.com)",
-                     backendSong == nil ? "Đang kiểm tra…" : (backendSong! ? "Trả lời bình thường" : "KHÔNG trả lời"),
-                     do_: backendSong == false)
-                if info?.daDu != true {
-                    Button("Nhập thông tin Contabo API") { suaApi = true }
-                } else if let t = trangThai {
-                    dong("VPS (Contabo báo)", ContaboAPI.tenTrangThai(t.status), do_: t.status.lowercased() != "running")
-                    if let ip = t.ip { dong("Địa chỉ", ip, do_: false) }
-                    if let g = t.tenGoi { dong("Gói", g, do_: false) }
-                    if let c = t.cancelDate, !c.isEmpty {
-                        dong("Hợp đồng bị HUỶ từ", c, do_: true)
+            Section {
+                MayChuTrangThaiCard(kt: kt) { suaApi = true }
+                    .padding(.vertical, 6)
+            }
+
+            Section("Tiền thuê máy chủ") {
+                Text("Tự trừ \(tt.giaThang) vào thẻ \(tt.phuongThuc) ngày \(tt.ngayTru) hằng tháng. Không cần làm gì.")
+                    .font(.subheadline)
+                if let n = tt.soNgayConThe, n < 60 {
+                    Text(n < 0 ? "Thẻ đã HẾT HẠN — phải đổi thẻ trên trang Contabo, không máy chủ sẽ bị tắt."
+                               : "Thẻ còn \(n) ngày là hết hạn — nhờ người kỹ thuật đổi thẻ trên trang Contabo.")
+                        .font(.subheadline.weight(.semibold)).foregroundColor(.red)
+                }
+            }
+
+            Section {
+                DisclosureGroup("Dành cho người kỹ thuật") {
+                    if let t = kt.trangThai {
+                        dong("Contabo báo", ContaboAPI.tenTrangThai(t.status))
+                        if let ip = t.ip { dong("Địa chỉ", ip) }
+                        if let g = t.tenGoi { dong("Gói", g) }
                     }
-                    if t.status.lowercased() == "stopped" {
-                        Button {
-                            hoiBat = true
-                        } label: {
-                            Label(dangBat ? "Đang gửi lệnh bật…" : "Bật lại máy chủ", systemImage: "power")
-                                .font(.headline)
-                                .foregroundColor(.red)
+                    dong("Thẻ hết hạn", String(format: "%02d/%d", tt.hanTheThang, tt.hanTheNam))
+                    Button {
+                        openURL(Self.trangThanhToan)
+                    } label: {
+                        Label("Mở trang thanh toán Contabo", systemImage: "creditcard")
+                    }
+                    Button("Sửa lịch trừ tiền / thẻ") { suaThanhToan = true }
+                    Button(info?.daDu == true ? "Sửa thông tin Contabo API" : "Nhập thông tin Contabo API") { suaApi = true }
+                    if info != nil {
+                        Button("Xoá thông tin API khỏi máy này", role: .destructive) {
+                            ContaboApiInfo.xoa(); info = nil; kt.trangThai = nil
                         }
-                        .disabled(dangBat)
                     }
-                } else if dangTai {
-                    HStack { ProgressView(); Text("Đang hỏi Contabo…").foregroundColor(.secondary) }
+                    Text("Laptop quầy và máy dev tự bật lại máy chủ khi Contabo tắt (5 phút/lần). Trang thanh toán: " +
+                         "Top Up Balance để nạp sẵn số dư, Add new Payment Method để thêm thẻ/PayPal dự phòng.")
+                        .font(.footnote).foregroundColor(.secondary)
                 }
-                if let loi { Text(loi).font(.footnote).foregroundColor(.red) }
-                if let thongBao { Text(thongBao).font(.footnote).foregroundColor(.green) }
-            }
-
-            Section {
-                dong("Giá", "\(tt.giaThang)/tháng", do_: false)
-                dong("Trừ tự động", "ngày \(tt.ngayTru) hằng tháng — lần tới \(Self.ngay(tt.lanTruKeTiep))", do_: false)
-                dong("Phương thức", tt.phuongThuc, do_: false)
-                dong("Thẻ hết hạn", String(format: "%02d/%d", tt.hanTheThang, tt.hanTheNam) + conLai,
-                     do_: (tt.soNgayConThe ?? 999) < 60)
-                Button {
-                    openURL(Self.trangThanhToan)
-                } label: {
-                    Label("Mở trang thanh toán Contabo", systemImage: "creditcard")
-                }
-                Button("Sửa lịch trừ tiền / thẻ") { suaThanhToan = true }
-            } header: {
-                Text("Thanh toán")
-            } footer: {
-                Text("Contabo tự trừ tiền mỗi tháng, không có API trả tiền: trang thanh toán mở trong Safari, bạn tự đăng nhập. " +
-                     "Ở đó có Top Up Balance (nạp sẵn số dư, VD 120 USD ≈ 1 năm — thẻ bị khoá máy chủ vẫn chạy) và " +
-                     "Add new Payment Method (thêm PayPal làm phương thức dự phòng). Đổi thẻ thì sửa lại ô trên.")
-            }
-
-            Section {
-                Button("Sửa thông tin Contabo API") { suaApi = true }
-                if info != nil {
-                    Button("Xoá thông tin API khỏi máy này", role: .destructive) {
-                        ContaboApiInfo.xoa(); info = nil; trangThai = nil
-                    }
-                }
-            } footer: {
-                Text("Laptop quầy và máy dev tự bật lại máy chủ khi Contabo tắt (5 phút/lần, luân phiên). " +
-                     "Nút ở đây dùng khi cả hai máy đó không chạy.")
             }
         }
-        .navigationTitle("Máy chủ Contabo")
+        .navigationTitle("Máy chủ")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await tai() }
-        .task { await tai() }
-        .confirmationDialog("Bật lại máy chủ VPS?", isPresented: $hoiBat, titleVisibility: .visible) {
-            Button("Bật máy chủ") { Task { await bat() } }
-            Button("Huỷ", role: .cancel) {}
-        } message: {
-            Text("Contabo đang báo VPS tắt. Khởi động mất khoảng 2–5 phút.")
-        }
+        .refreshable { await kt.tai() }
+        .task { await kt.tai() }
         .sheet(isPresented: $suaApi) {
             ContaboApiForm(info: info ?? ContaboApiInfo()) { moi in
                 moi.luu(); info = moi
-                Task { await tai() }
+                Task { await kt.tai() }
             }
         }
         .sheet(isPresented: $suaThanhToan) {
@@ -303,48 +374,16 @@ struct MayChuContaboView: View {
         }
     }
 
-    private var conLai: String {
-        guard let n = tt.soNgayConThe else { return "" }
-        return n < 0 ? " — ĐÃ HẾT HẠN" : (n < 60 ? " — còn \(n) ngày" : "")
-    }
-
-    private static func ngay(_ d: Date) -> String {
-        let f = DateFormatter(); f.dateFormat = "dd/MM/yyyy"; return f.string(from: d)
-    }
-
-    private func dong(_ trai: String, _ phai: String, do_: Bool) -> some View {
+    private func dong(_ trai: String, _ phai: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(trai).foregroundColor(.secondary)
             Spacer(minLength: 12)
-            Text(phai).multilineTextAlignment(.trailing).foregroundColor(do_ ? .red : .primary)
-                .fontWeight(do_ ? .semibold : .regular)
+            Text(phai).multilineTextAlignment(.trailing)
         }
         .font(.subheadline)
     }
-
-    private func tai() async {
-        dangTai = true
-        defer { dangTai = false }
-        async let song = ContaboAPI.backendSong()
-        loi = nil
-        if let i = info, i.daDu {
-            do { trangThai = try await ContaboAPI.trangThai(i) } catch { loi = error.localizedDescription }
-        }
-        backendSong = await song
-    }
-
-    private func bat() async {
-        guard let i = info else { return }
-        dangBat = true
-        defer { dangBat = false }
-        do {
-            try await ContaboAPI.bat(i)
-            thongBao = "Đã gửi lệnh bật. Chờ 2–5 phút rồi kéo xuống để tải lại."
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            await tai()
-        } catch { loi = error.localizedDescription }
-    }
 }
+
 
 private struct ContaboApiForm: View {
     @Environment(\.dismiss) private var dismiss
