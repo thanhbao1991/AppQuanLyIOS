@@ -626,6 +626,7 @@ struct TenMienView: View {
     @State private var nhapToken = false
     @State private var coToken = CloudflareToken.lay() != nil
     private static let trangCloudflare = URL(string: "https://dash.cloudflare.com/")!
+    private static let trangThanhToan = URL(string: "https://dash.cloudflare.com/?to=/:account/billing/invoices")!
 
     var body: some View {
         List {
@@ -638,6 +639,12 @@ struct TenMienView: View {
             Section("Tiền tên miền") {
                 Text("Trả qua Cloudflare, mỗi năm \(TenMien.gia), tự trừ thẻ \(TenMien.the) khoảng cuối tháng 8. Không cần làm gì.")
                     .font(.subheadline)
+                // Trang hoá đơn Cloudflare (chủ quán 23/12/2026). Dạng ?to=/:account/… để không ghi mã tài khoản vào repo công khai.
+                Button {
+                    openURL(Self.trangThanhToan)
+                } label: {
+                    Label("Mở trang thanh toán Cloudflare", systemImage: "creditcard")
+                }
             }
 
             Section {
