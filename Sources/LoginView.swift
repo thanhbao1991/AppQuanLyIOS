@@ -100,6 +100,8 @@ struct LoginView: View {
                         .modifier(TheTrang())
 
                         TenMienDong().modifier(TheTrang())
+
+                        NhacTienTheDong().modifier(TheTrang())
                     }
                     // Cùng khung với thẻ đăng nhập phía trên (padding 28 + tối đa 400) để các thẻ rộng bằng nhau.
                     .padding(.horizontal, 28)

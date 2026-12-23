@@ -310,6 +310,25 @@ struct TenMienDong: View {
     }
 }
 
+/// Nhắc giữ tiền trong thẻ (chủ quán 23/12/2026: "nhắc vợ tôi nhớ duy trì tiền trong thẻ").
+/// Thẻ Visa ••2608 bị trừ tự động: máy chủ Contabo ~254.000đ/tháng (ngày 23), tên miền ~281.000đ/năm (30/09),
+/// Apple Developer ~2.299.000đ/năm (cuối tháng 9) → tháng 9 trừ nhiều nhất ~2,9 triệu.
+struct NhacTienTheDong: View {
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "creditcard.fill").foregroundColor(.orange)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nhớ giữ tiền trong thẻ Visa •••• 2608").font(.headline)
+                Text("Máy chủ, tên miền và Apple đều tự trừ tiền vào thẻ này. Luôn để trong thẻ ít nhất 3 triệu " +
+                     "(cuối tháng 9 trừ nhiều nhất, khoảng 2,9 triệu). Thẻ hết tiền thì app sẽ ngừng chạy.")
+                    .font(.subheadline).foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
 /// Dòng tóm tắt trong Trợ lý ảo.
 struct MayChuContaboRow: View {
     @StateObject private var kt = MayChuKiemTra()
@@ -358,6 +377,8 @@ struct MayChuContaboView: View {
                 MayChuTrangThaiCard(kt: kt) { suaApi = true }
                     .padding(.vertical, 6)
             }
+
+            Section { NhacTienTheDong().padding(.vertical, 4) }
 
             Section {
                 TenMienDong()
