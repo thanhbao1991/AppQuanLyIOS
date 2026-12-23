@@ -67,6 +67,16 @@ struct ContaboThanhToan: Codable, Equatable {
         guard let h = ngayHetHanThe else { return nil }
         return Calendar.current.dateComponents([.day], from: Date(), to: h).day
     }
+    /// Đã trả tới: lần trừ kế tiếp SAU hôm nay (hôm nay là ngày trừ thì coi như đã trừ xong).
+    var daTraToiChu: String {
+        let cal = Calendar.current
+        let maiNay = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date())) ?? Date()
+        var c = cal.dateComponents([.year, .month], from: maiNay)
+        c.day = ngayTru
+        var d = cal.date(from: c) ?? maiNay
+        if d < maiNay { c.month = (c.month ?? 1) + 1; d = cal.date(from: c) ?? d }
+        let f = DateFormatter(); f.dateFormat = "dd/MM/yyyy"; return f.string(from: d)
+    }
     var lanTruKeTiep: Date {
         let cal = Calendar.current
         let hom = cal.startOfDay(for: Date())
@@ -242,6 +252,11 @@ struct MayChuTrangThaiCard: View {
                 Text(kt.tieuDe).font(.headline)
                 Spacer(minLength: 0)
             }
+            // Contabo không có API thanh toán → hạn tính theo lịch trừ tiền nhập tay (ngày 23 hằng tháng).
+            // Hợp đồng bị huỷ thì API báo cancelDate (dòng đỏ dưới).
+            Text("Còn hạn tới \(ContaboThanhToan.lay().daTraToiChu) — tự trừ ngày \(ContaboThanhToan.lay().ngayTru) hằng tháng.")
+                .font(.subheadline).foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if kt.biHuy {
                 Text("Contabo báo hợp đồng thuê bị HUỶ — nhờ người kỹ thuật ngay.")
                     .font(.subheadline.weight(.semibold)).foregroundColor(.red)
@@ -536,13 +551,28 @@ final class TenMienKiemTra: ObservableObject {
         if duPhong || khacChuanVanChay { return .orange }
         return dnsOn == true || soNgayCon != nil ? .green : .gray
     }
+    /// Dòng đậm, gom trạng thái vào một câu giống thẻ máy chủ (chủ quán 23/12/2026).
+    var tieuDe: String {
+        guard daKiemTra else { return "Đang kiểm tra tên miền…" }
+        if dnsOn == false { return "Tên miền đang bị SAI" }
+        if duPhong { return "Tên miền đang trỏ máy dự phòng" }
+        if khacChuanVanChay { return "Tên miền khác lúc đầu, vẫn chạy" }
+        if dnsOn == true { return "Tên miền đang trỏ đúng máy chủ" }
+        return "Tên miền \(TenMien.ten)"
+    }
+    /// Dòng giải thích — chỉ khi có chuyện cần nói.
     var dongDns: String? {
-        guard daKiemTra else { return "Đang kiểm tra…" }
-        if dnsOn == false { return "Cài đặt tên miền bị SAI — bấm Sửa lại tên miền." }
+        guard daKiemTra else { return nil }
+        if dnsOn == false { return "Bấm Sửa lại tên miền." }
         if duPhong { return "Đang chạy máy chủ dự phòng (máy dev) — cố ý, không cần sửa." }
-        if khacChuanVanChay { return "Cài đặt khác lúc đầu nhưng app vẫn chạy — không cần làm gì." }
-        if dnsOn == true { return "Trỏ đúng máy chủ." }
+        if khacChuanVanChay { return "App vẫn chạy — không cần làm gì." }
         return nil
+    }
+    /// "denncoffee.com — còn hạn đến …" (chữ thường sau gạch, trừ câu IN HOA cảnh báo).
+    var dongHanCoTen: String {
+        let h = dongHan
+        let sau = h.hasPrefix("Còn") || h.hasPrefix("Chưa") ? h.prefix(1).lowercased() + String(h.dropFirst()) : h
+        return "\(TenMien.ten) — \(sau)"
     }
     var dongHan: String {
         guard daKiemTra else { return "" }
@@ -561,13 +591,13 @@ struct TenMienDong: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Circle().fill(kt.mau).frame(width: 14, height: 14)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Tên miền \(TenMien.ten)").font(.headline)
+                Text(kt.tieuDe).font(.headline)
                 if let d = kt.dongDns {
                     Text(d).font(.subheadline).foregroundColor(kt.dnsOn == false ? .red : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !kt.dongHan.isEmpty {
-                    Text(kt.dongHan).font(.subheadline)
+                    Text(kt.dongHanCoTen).font(.subheadline)
                         .foregroundColor((kt.soNgayCon ?? 999) < 25 && kt.hetHan != nil ? .red : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
