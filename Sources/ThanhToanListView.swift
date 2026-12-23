@@ -258,6 +258,8 @@ struct ThanhToanListView: View {
 
 private struct ThanhToanRowView: View {
     let item: ChiTietHoaDonThanhToanDto
+    /// 23/12/2026 chủ quán: giống thẻ tab Đơn — giờ thu xuống dưới icon, cột icon rộng cố định để tên thẳng hàng.
+    @ScaledMetric(relativeTo: .caption) private var rongCotIcon: CGFloat = 44
 
     /// "Thanh toán" (mặc định) và "Trong ngày" (đa số đơn không nợ) không mang thông tin gì mới nên
     /// ẩn, chỉ hiện 2 loại liên quan nợ (Trả nợ qua ngày/Trả nợ trong ngày).
@@ -313,7 +315,13 @@ private struct ThanhToanRowView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            IconBadge(symbol: methodEmoji, color: methodColor)
+            VStack(spacing: 4) {
+                IconBadge(symbol: methodEmoji, color: methodColor)
+                Text(HoaDonFormatting.time(item.ngayGio))
+                    .font(.caption).foregroundColor(.textMuted)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(width: rongCotIcon)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.ten).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -321,7 +329,6 @@ private struct ThanhToanRowView: View {
                     Text(mon).font(.footnote).foregroundColor(.textMuted).lineLimit(1)
                 }
                 HStack(spacing: 6) {
-                    Text(HoaDonFormatting.time(item.ngayGio)).font(.caption).foregroundColor(.textMuted)
                     if isAutoBank { Image(systemName: AppIcon.tuDong).font(.caption2).foregroundColor(methodColor) }
                     if let loaiThanhToanText {
                         Text(loaiThanhToanText).font(.caption.bold()).foregroundColor(methodColor)
