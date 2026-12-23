@@ -596,7 +596,8 @@ struct TenMienDong: View {
                     Text(d).font(.subheadline).foregroundColor(kt.dnsOn == false ? .red : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if !kt.dongHan.isEmpty {
+                // Bình thường không hiện hạn (chủ quán 23/12/2026: "bỏ … còn hạn đến"); chỉ hiện khi sắp/đã hết hạn.
+                if let n = kt.soNgayCon, n < 25 {
                     Text(kt.dongHanCoTen).font(.subheadline)
                         .foregroundColor((kt.soNgayCon ?? 999) < 25 && kt.hetHan != nil ? .red : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
