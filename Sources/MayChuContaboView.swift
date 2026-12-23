@@ -11,7 +11,7 @@ import Security
 struct ContaboApiInfo: Codable, Equatable {
     var clientId = "INT-15329552"
     var clientSecret = ""
-    var apiUser = ""
+    var apiUser = "thanhbaomail@gmail.com"
     var apiPassword = ""
     var daDu: Bool { !clientId.isEmpty && !clientSecret.isEmpty && !apiUser.isEmpty && !apiPassword.isEmpty }
 
@@ -356,10 +356,14 @@ private struct ContaboApiForm: View {
             Form {
                 Section {
                     TextField("Client ID", text: $info.clientId).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("Client Secret", text: $info.clientSecret)
+                    SecureField("Client Secret (dán từ Contabo)", text: $info.clientSecret)
+                        .textContentType(.oneTimeCode)
                     TextField("Email đăng nhập Contabo", text: $info.apiUser)
                         .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .textContentType(.username)
+                    // .password → iOS hiện "Mật khẩu" trên bàn phím để chọn mật khẩu Contabo đã lưu (iCloud Keychain/Chrome).
                     SecureField("Mật khẩu đăng nhập Contabo", text: $info.apiPassword)
+                        .textContentType(.password)
                 } footer: {
                     Text("Lấy ở my.contabo.com → Access & Security → API credentials. Mật khẩu là mật khẩu đăng nhập Contabo. " +
                          "Chỉ lưu trong Keychain của iPhone này. Đổi mật khẩu Contabo thì nhập lại ở đây (và nhờ sửa file của laptop quầy, máy dev).")
