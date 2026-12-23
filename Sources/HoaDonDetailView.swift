@@ -24,6 +24,7 @@ struct HoaDonDetailView: View {
     /// Đang mở bản đồ xem chỗ đã ghim của địa chỉ.
     @State private var banDoGhim: DiaChiGhim?
     @State private var linkCopiedFeedback = false
+    @State private var moiAppCopiedFeedback = false
     /// Máy khách đang dùng app khách (thay chỗ mã QR cũ ở thẻ khách, 14/11/2026) — rỗng = chưa cài/chưa đăng nhập.
     @State private var thietBiApp: [KhachHangThietBiAppDto] = []
     @State private var xuApp: KhachHangXuAppDto?
@@ -578,6 +579,14 @@ struct HoaDonDetailView: View {
                 ActionButtonView(icon: AppIcon.nhanDon, code: nil, caption: daNhanDon && d.phanLoai == "AppDatHang" ? "Đã nhận đơn" : "Nhận đơn", color: .successColor, compact: true, disabled: !choNhanDon) {
                     Task { await run { await APIClient.shared.nhanDonApp(hoaDonId: hoaDonId) } }
                 }
+
+                // Tin mời khách cài app (23/12/2026) — giống F8 Desktop, xem MoiCaiAppText.
+                ActionButtonView(
+                    icon: moiAppCopiedFeedback ? AppIcon.daCopy : "iphone", code: nil,
+                    caption: moiAppCopiedFeedback ? "Đã copy" : "Mời cài app", color: .brandPrimary, compact: true
+                ) {
+                    copyMoiCaiApp()
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -1037,6 +1046,15 @@ struct HoaDonDetailView: View {
         }
     }
 
+    private func copyMoiCaiApp() {
+        UIPasteboard.general.string = MoiCaiAppText.noiDung
+        moiAppCopiedFeedback = true
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            moiAppCopiedFeedback = false
+        }
+    }
+
     /// Copy lời nhắn kèm link trang thanh toán để dán vào chat (Messenger/Zalo) — cùng nội dung
     /// Desktop dán ở tab Page (HoaDonTabControl.Actions.cs SetBillPasteLink).
     private func copyPaymentLink(_ d: HoaDonDetailDto) {
@@ -1048,6 +1066,20 @@ struct HoaDonDetailView: View {
             linkCopiedFeedback = false
         }
     }
+}
+
+/// Tin mẫu mời khách cài app đặt hàng — BẢN SAO chữ của TraSuaApp.Desktop/Helpers/MoiCaiAppClipboard.cs
+/// (chủ quán chốt 23/12/2026). Sửa một bên thì sửa cả hai. Ưu đãi phải khớp voucher APPFIRST (giảm 20% đơn đầu).
+/// Chỉ copy để nhân viên dán gửi tay — không tự gửi (Zalo/Facebook cấm nhắn tự động).
+enum MoiCaiAppText {
+    static let noiDung = """
+    Đenn Coffee cảm ơn bạn đã ủng hộ quán!
+    Đenn tặng bạn voucher giảm 20% cho đơn đầu tiên đặt qua App. 🎁🎁🎁
+    Trong App, bạn có thể:
+    🔍 Tìm món nhanh ⚡ Đặt đơn lẹ 🛵 Theo dõi đơn đang làm, đang giao.
+    Ngoài ra còn nhiều voucher và ưu đãi khác đang chờ bạn khám phá! 🎉🎉🎉
+    📲 Tải App: https://appdathang.denncoffee.com
+    """
 }
 
 /// Nội dung bill dạng hoá đơn giấy monospace — port 1:1 HoaDonPrinter.BuildContent/BuildFooterContent
