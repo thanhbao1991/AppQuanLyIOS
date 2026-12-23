@@ -21,6 +21,17 @@ struct LoginView: View {
     @State private var moMayChu = false
     @StateObject private var mayChu = MayChuKiemTra()
     @State private var moTenMien = false
+    private let ttMayChu = ContaboThanhToan.lay()
+
+    /// Dòng chi phí trên thẻ máy chủ / tên miền (chủ quán 23/12/2026: "cho chi phí lên các card").
+    private func dongChiPhi(_ s: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "banknote").foregroundColor(.secondary).frame(width: 14)
+            Text("Chi phí: \(s)").font(.subheadline).foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+    }
     @State private var loading = false
     @State private var errorText: String?
     @FocusState private var focusedField: Field?
@@ -95,6 +106,7 @@ struct LoginView: View {
                     VStack(spacing: 16) {
                         VStack(alignment: .trailing, spacing: 8) {
                             MayChuTrangThaiCard(kt: mayChu) { moMayChu = true }
+                            dongChiPhi("\(ttMayChu.giaThang)/tháng (≈ 254.000đ), tự trừ ngày \(ttMayChu.ngayTru) hằng tháng")
                             Button("Chi tiết") { moMayChu = true }
                                 .font(.footnote)
                         }
@@ -102,6 +114,7 @@ struct LoginView: View {
 
                         VStack(alignment: .trailing, spacing: 8) {
                             TenMienDong()
+                            dongChiPhi("≈ 281.000đ/năm (10,5 USD), tự trừ khoảng ngày 30/09")
                             Button("Chi tiết") { moTenMien = true }
                                 .font(.footnote)
                         }
