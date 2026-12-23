@@ -168,15 +168,23 @@ struct ChiTieuListView: View {
 private struct ChiTieuRowView: View {
     let item: ChiTieuHangNgayDto
     var onSelect: (() -> Void)? = nil
+    /// 23/12/2026 chủ quán: giống thẻ tab Đơn/Tiền — giờ nhập dưới icon, cột icon rộng cố định để tên thẳng hàng.
+    @ScaledMetric(relativeTo: .caption) private var rongCotIcon: CGFloat = 44
 
     private var borderColor: Color {
         item.billThang ? .brandPrimary : .successColor
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            IconBadge(symbol: item.nguonShopeeOrderId != nil ? "bag.fill" : (item.billThang ? "calendar" : "doc.text.fill"),
-                      color: borderColor)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 4) {
+                IconBadge(symbol: item.nguonShopeeOrderId != nil ? "bag.fill" : (item.billThang ? "calendar" : "doc.text.fill"),
+                          color: borderColor)
+                Text(HoaDonFormatting.time(item.ngayGio))
+                    .font(.caption).foregroundColor(.textMuted)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(width: rongCotIcon)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
