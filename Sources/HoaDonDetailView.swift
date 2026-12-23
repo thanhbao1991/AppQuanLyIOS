@@ -1073,12 +1073,9 @@ struct HoaDonDetailView: View {
 /// Chỉ copy để nhân viên dán gửi tay — không tự gửi (Zalo/Facebook cấm nhắn tự động).
 enum MoiCaiAppText {
     static let noiDung = """
-    Đenn Coffee cảm ơn bạn đã ủng hộ quán!
-    Đenn tặng bạn voucher giảm 20% cho đơn đầu tiên đặt qua App. 🎁🎁🎁
-    Trong App, bạn có thể:
-    🔍 Tìm món nhanh ⚡ Đặt đơn lẹ 🛵 Theo dõi đơn đang làm, đang giao.
-    Ngoài ra còn nhiều voucher và ưu đãi khác đang chờ bạn khám phá! 🎉🎉🎉
-    📲 Tải App: https://appdathang.denncoffee.com
+    Đenn cảm ơn bạn đã ủng hộ quán nha!
+    Mời bạn tải App Đenn để đặt món nhanh hơn, đơn đầu tiên còn được giảm 20% nữa ạ!
+    https://appdathang.denncoffee.com
     """
 }
 
