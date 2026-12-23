@@ -316,6 +316,27 @@ enum TenMien {
               let j = try? JSONSerialization.jsonObject(with: kq.0) as? [String: Any] else { return nil }
         return !((j["Answer"] as? [Any]) ?? []).isEmpty
     }
+
+    /// Tên này có đang chạy không: api = /health trả 200; còn lại = có trả lời với mã < 500 (open trả 401 vẫn là chạy).
+    /// Không phân giải được / Cloudflare báo 52x (không tới được máy chủ) = hỏng. Giống Test-TenChay của bộ canh.
+    static func dangChay(_ ten: String) async -> Bool {
+        let api = ten.hasPrefix("api.")
+        var r = URLRequest(url: URL(string: "https://\(ten)\(api ? "/health" : "/")")!)
+        r.timeoutInterval = 15
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let kq = try? await URLSession.shared.data(for: r), let http = kq.1 as? HTTPURLResponse else { return false }
+        return api ? http.statusCode == 200 : http.statusCode < 500
+    }
+
+    /// Máy dev đang chạy backend dự phòng (route tunnel cố định dr.denncoffee.com → 127.0.0.1:8081 trả 200; bình thường
+    /// 502). RECOVERY.md D.1 bước 3 xoá bản ghi A rồi mới thêm route — sửa tên miền trong khoảng hở đó sẽ phá việc chuyển.
+    static func dangDuPhong() async -> Bool {
+        var r = URLRequest(url: URL(string: "https://dr.denncoffee.com/health")!)
+        r.timeoutInterval = 15
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let kq = try? await URLSession.shared.data(for: r) else { return false }
+        return (kq.1 as? HTTPURLResponse)?.statusCode == 200
+    }
 }
 
 /// Cloudflare API token (Keychain, chỉ máy này).
@@ -379,24 +400,28 @@ enum CloudflareDNS {
         return j["result"] as? [[String: Any]] ?? []
     }
 
-    /// Lỗi của từng tên (rỗng = ổn) + có tên nào đang chạy dự phòng (tunnel) không.
-    static func kiemTra(_ ds: [[String: Any]], ip: String) -> (loi: [String], duPhong: Bool) {
-        var loi: [String] = [], duPhong = false
+    struct Sai { let ten: String; let lyDo: String }
+
+    /// Tên nào khác chuẩn (mỗi tên 1 lý do) + có tên nào đang trỏ tunnel dự phòng không. Giống Get-DnsSai của bộ canh.
+    static func kiemTra(_ ds: [[String: Any]], ip: String) -> (sai: [Sai], duPhong: Bool) {
+        var sai: [Sai] = [], duPhong = false
         for ten in TenMien.banGhiMayChu {
             let ngan = ten.replacingOccurrences(of: ".denncoffee.com", with: "")
-            guard let b = ds.first(where: { ($0["name"] as? String) == ten }) else { loi.append("\(ngan): bị mất"); continue }
+            guard let b = ds.first(where: { ($0["name"] as? String) == ten }) else {
+                sai.append(Sai(ten: ten, lyDo: "\(ngan): bị mất")); continue
+            }
             let loai = b["type"] as? String ?? "", nd = b["content"] as? String ?? ""
             if loai == "CNAME" && nd.hasSuffix(".cfargotunnel.com") { duPhong = true; continue }
-            if loai != "A" { loi.append("\(ngan): sai loại (\(loai))"); continue }
-            if nd != ip { loi.append("\(ngan): trỏ sai địa chỉ (\(nd))") }
-            if (b["proxied"] as? Bool) != true { loi.append("\(ngan): tắt bảo vệ Cloudflare") }
+            if loai != "A" { sai.append(Sai(ten: ten, lyDo: "\(ngan): sai loại (\(loai))")) }
+            else if nd != ip { sai.append(Sai(ten: ten, lyDo: "\(ngan): trỏ sai địa chỉ (\(nd))")) }
+            else if (b["proxied"] as? Bool) != true { sai.append(Sai(ten: ten, lyDo: "\(ngan): tắt bảo vệ Cloudflare")) }
         }
-        return (loi, duPhong)
+        return (sai, duPhong)
     }
 
-    /// Đặt lại như chuẩn: tạo bản ghi mất, sửa bản ghi sai. Không đụng bản ghi đang trỏ tunnel dự phòng.
-    static func datLai(_ token: String, zone: String, ds: [[String: Any]], ip: String) async throws {
-        for ten in TenMien.banGhiMayChu {
+    /// Đặt lại như chuẩn các tên trong `chiTen`: tạo bản ghi mất, sửa bản ghi sai. Không đụng tunnel dự phòng.
+    static func datLai(_ token: String, zone: String, ds: [[String: Any]], ip: String, chiTen: Set<String>) async throws {
+        for ten in TenMien.banGhiMayChu where chiTen.contains(ten) {
             let body: [String: Any] = ["type": "A", "name": ten, "content": ip, "proxied": true, "ttl": 1]
             if let b = ds.first(where: { ($0["name"] as? String) == ten }) {
                 let loai = b["type"] as? String ?? "", nd = b["content"] as? String ?? ""
@@ -422,7 +447,11 @@ final class TenMienKiemTra: ObservableObject {
     @Published var loi: String?
     @Published var thongBao: String?
     @Published var dangSua = false
+    /// Khác chuẩn nhưng mọi tên vẫn chạy (vd đã chuyển sang máy chủ mới) → không báo đỏ, không sửa.
+    @Published var khacChuanVanChay = false
     private var ip: String?
+    /// Tên khác chuẩn VÀ đang hỏng thật — chỉ những tên này được sửa.
+    private var tenHong: Set<String> = []
 
     var coToken: Bool { CloudflareToken.lay() != nil }
 
@@ -444,13 +473,26 @@ final class TenMienKiemTra: ObservableObject {
                 if let ip = await layIp(ds) {
                     self.ip = ip
                     let kq = CloudflareDNS.kiemTra(ds, ip: ip)
-                    dnsLoi = kq.loi; duPhong = kq.duPhong; dnsOn = kq.loi.isEmpty
+                    // Chỉ coi là SAI những tên đang hỏng thật; khác chuẩn mà vẫn chạy thì để yên (giống bộ canh).
+                    var hong: Set<String> = []
+                    for s in kq.sai {
+                        let chay = await TenMien.dangChay(s.ten)
+                        if !chay { hong.insert(s.ten) }
+                    }
+                    var dangChuyenDuPhong = false
+                    if !hong.isEmpty { dangChuyenDuPhong = await TenMien.dangDuPhong() }
+                    dnsLoi = kq.sai.map(\.lyDo)
+                    tenHong = dangChuyenDuPhong ? [] : hong
+                    duPhong = kq.duPhong || dangChuyenDuPhong
+                    khacChuanVanChay = !kq.sai.isEmpty && hong.isEmpty
+                    dnsOn = dangChuyenDuPhong ? nil : hong.isEmpty
                 } else { dnsOn = nil; loi = "Không biết IP máy chủ để so" }
             } catch { dnsOn = nil; loi = error.localizedDescription }
         } else {
             let ok = await TenMien.phanGiaiDuoc()
             dnsOn = ok == false ? false : nil
             dnsLoi = ok == false ? ["api: không tìm thấy địa chỉ"] : []
+            tenHong = []; khacChuanVanChay = false
         }
         hetHan = await han
         daKiemTra = true
@@ -461,10 +503,17 @@ final class TenMienKiemTra: ObservableObject {
         dangSua = true; thongBao = nil; loi = nil
         defer { dangSua = false }
         do {
+            if await TenMien.dangDuPhong() {
+                loi = "Máy dev đang chạy máy chủ dự phòng — không sửa tên miền lúc này."; return
+            }
+            if let i = ContaboApiInfo.lay(), i.daDu, let t = try? await ContaboAPI.trangThai(i),
+               t.status.lowercased() != "running" {
+                loi = "Máy chủ đang tắt — bấm Bật máy chủ trước, chạy lại rồi mới sửa tên miền."; return
+            }
             let z = try await CloudflareDNS.zoneId(tk)
             let ds = try await CloudflareDNS.banGhi(tk, zone: z)
             guard let ipMoi = await layIp(ds) ?? self.ip else { loi = "Không biết IP máy chủ"; return }
-            try await CloudflareDNS.datLai(tk, zone: z, ds: ds, ip: ipMoi)
+            try await CloudflareDNS.datLai(tk, zone: z, ds: ds, ip: ipMoi, chiTen: tenHong)
             await tai()
             thongBao = dnsOn == true ? "Đã sửa xong. App sẽ chạy lại sau vài phút." : nil
         } catch { loi = error.localizedDescription }
@@ -484,13 +533,14 @@ final class TenMienKiemTra: ObservableObject {
         guard daKiemTra else { return .orange }
         if dnsOn == false || (soNgayCon ?? 1) < 0 { return .red }
         if let n = soNgayCon, n < 25 { return .orange }
-        if duPhong { return .orange }
+        if duPhong || khacChuanVanChay { return .orange }
         return dnsOn == true || soNgayCon != nil ? .green : .gray
     }
     var dongDns: String? {
         guard daKiemTra else { return "Đang kiểm tra…" }
         if dnsOn == false { return "Cài đặt tên miền bị SAI — bấm Sửa lại tên miền." }
         if duPhong { return "Đang chạy máy chủ dự phòng (máy dev) — cố ý, không cần sửa." }
+        if khacChuanVanChay { return "Cài đặt khác lúc đầu nhưng app vẫn chạy — không cần làm gì." }
         if dnsOn == true { return "Trỏ đúng máy chủ." }
         return nil
     }
@@ -605,7 +655,9 @@ struct TenMienView: View {
                         }
                     }
                     Text("Hạn lấy từ cơ quan quản lý .com (RDAP Verisign). Bản ghi chuẩn: api, appdathang, open = A → IP máy chủ " +
-                         "(Contabo báo), bật proxy. CNAME tới tunnel = đang chạy dự phòng, không sửa. Token cần quyền Zone Read + " +
+                         "(Contabo báo), bật proxy. Chỉ sửa tên đang hỏng thật (khác chuẩn mà vẫn chạy thì để yên); máy dev đang chạy " +
+                         "dự phòng (dr.denncoffee.com/health = 200) hoặc Contabo báo máy chủ tắt thì không sửa; CNAME tunnel " +
+                         "không bao giờ đụng. Token cần quyền Zone Read + " +
                          "DNS Edit cho denncoffee.com. Laptop quầy và máy dev cũng tự kiểm tra + sửa luân phiên 5 phút/lần.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
