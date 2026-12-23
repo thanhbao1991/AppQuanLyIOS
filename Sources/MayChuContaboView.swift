@@ -807,6 +807,12 @@ struct MayChuContaboView: View {
                                : "Thẻ còn \(n) ngày là hết hạn — nhờ người kỹ thuật đổi thẻ trên trang Contabo.")
                         .font(.subheadline.weight(.semibold)).foregroundColor(.red)
                 }
+                // Cùng chỗ với nút thanh toán Cloudflare ở màn Tên miền (chủ quán 23/12/2026: "bên có bên ko").
+                Button {
+                    openURL(Self.trangThanhToan)
+                } label: {
+                    Label("Mở trang thanh toán Contabo", systemImage: "creditcard")
+                }
             }
 
             Section {
@@ -817,11 +823,6 @@ struct MayChuContaboView: View {
                         if let g = t.tenGoi { dong("Gói", g) }
                     }
                     dong("Thẻ hết hạn", String(format: "%02d/%d", tt.hanTheThang, tt.hanTheNam))
-                    Button {
-                        openURL(Self.trangThanhToan)
-                    } label: {
-                        Label("Mở trang thanh toán Contabo", systemImage: "creditcard")
-                    }
                     Button("Sửa lịch trừ tiền / thẻ") { suaThanhToan = true }
                     Button(info?.daDu == true ? "Sửa thông tin Contabo API" : "Nhập thông tin Contabo API") { suaApi = true }
                     if info != nil {
