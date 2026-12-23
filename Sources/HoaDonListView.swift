@@ -647,6 +647,8 @@ private struct HoaDonRowView: View {
     /// "Chưa thoát") và cột trái co theo tên/địa chỉ nên "x phút" lệch từng thẻ. Chữ dài (nhãn, dòng đã
     /// trả) tự co chữ (minimumScaleFactor) để vừa cột.
     @ScaledMetric(relativeTo: .subheadline) private var rongCotPhai: CGFloat = 100
+    /// Cột avatar + mốc chờ bên dưới (avatar 36, chữ "11 phút" ~40).
+    @ScaledMetric(relativeTo: .caption2) private var rongCotAvatar: CGFloat = 44
 
     /// Chỉ 3 trạng thái đã-xử-lý — "Chưa thu" bị bỏ hẳn (không mang thông tin gì mới, phần lớn đơn
     /// đang ở trạng thái này nên hiện lên toàn màn hình đầy badge xám vô nghĩa).
@@ -741,11 +743,22 @@ private struct HoaDonRowView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             // 21/11/2026: đơn đã có shipper → avatar shipper thay icon loại đơn (bỏ avatar nhỏ ở dòng tiêu đề).
-            if let nguoiShip = avatarShipper {
-                ShipperAvatarView(name: nguoiShip, size: 36)
-            } else {
-                IconBadge(symbol: AppIcon.phanLoai(item.phanLoai), color: HoaDonFormatting.phanLoaiColor(item.phanLoai))
+            // 23/12/2026 chủ quán: mốc chờ "x phút" chuyển xuống dưới avatar (trước ở cuối dòng giờ/phân
+            // loại). Cột avatar rộng cố định để tên khách các thẻ vẫn thẳng hàng dù "2 phút" hay "1g05p".
+            VStack(spacing: 4) {
+                if let nguoiShip = avatarShipper {
+                    ShipperAvatarView(name: nguoiShip, size: 36)
+                } else {
+                    IconBadge(symbol: AppIcon.phanLoai(item.phanLoai), color: HoaDonFormatting.phanLoaiColor(item.phanLoai))
+                }
+                if let waitingMinutes {
+                    Text(HoaDonFormatting.waitingText(waitingMinutes))
+                        .font(.caption2.bold())
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundColor(waitingColor)
+                }
             }
+            .frame(width: rongCotAvatar)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
@@ -762,16 +775,6 @@ private struct HoaDonRowView: View {
                         Image(systemName: AppIcon.appDatHang).font(.caption2)
                     }
                     Spacer(minLength: 0)
-                    if let waitingMinutes {
-                        HStack(spacing: 3) {
-                            Image(systemName: "clock").font(.caption2)
-                            Text(HoaDonFormatting.waitingText(waitingMinutes)).font(.caption2.bold())
-                        }
-                        .lineLimit(1)
-                        .fixedSize()   // dòng tiêu đề chật (đơn App Đenn) từng bẻ badge thành "0 / phút"
-                        // Không nền — chỉ chữ đổi màu theo mức chờ (xám / vàng ≥15p / đỏ ≥30p).
-                        .foregroundColor(waitingColor)
-                    }
                 }
                 Text(item.tenKhachHangText?.isEmpty == false ? item.tenKhachHangText! : (item.tenBan.map { "Bàn \($0)" } ?? "Khách lẻ"))
                     .font(.subheadline.bold())
