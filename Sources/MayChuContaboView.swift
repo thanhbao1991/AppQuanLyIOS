@@ -357,7 +357,6 @@ private struct ContaboApiForm: View {
                 Section {
                     TextField("Client ID", text: $info.clientId).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Client Secret (dán từ Contabo)", text: $info.clientSecret)
-                        .textContentType(.oneTimeCode)
                     TextField("Email đăng nhập Contabo", text: $info.apiUser)
                         .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .textContentType(.username)
