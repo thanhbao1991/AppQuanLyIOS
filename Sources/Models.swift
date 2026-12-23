@@ -652,6 +652,8 @@ struct CongViecNoiBoDto: Decodable, Identifiable {
     var ngayCanhBao: String? = nil
     /// Số ngày từ lúc hoàn thành tới khi hư (nil/0 = không cảnh báo).
     var xNgayCanhBao: Int? = nil
+    /// Lần sửa gần nhất (server ghi). Việc đang "cần làm" ≈ lúc bỏ tick (đổi tên/số ngày cũng cập nhật).
+    var lastModified: String? = nil
 }
 
 struct CongViecNoiBoRequest: Encodable {

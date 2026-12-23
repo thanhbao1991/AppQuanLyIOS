@@ -269,15 +269,35 @@ private struct CanhBaoHuHong: Identifiable {
 private struct CongViecRowView: View {
     let item: CongViecNoiBoDto
     let onToggle: (Bool) -> Void
+    /// 23/12/2026 chủ quán: việc "cần làm" hiện giờ đánh dấu dưới nút tích (giống tab Đơn/Tiền/Chi). Cột
+    /// rộng cố định cho mọi dòng để tên việc thẳng hàng.
+    @ScaledMetric(relativeTo: .caption) private var rongCotTick: CGFloat = 40
+
+    /// Giờ đánh dấu cần làm = lastModified (gần đúng: đổi tên/số ngày cũng cập nhật). Hôm nay "HH:mm",
+    /// ngày khác "dd/MM".
+    private var gioCanLam: String? {
+        guard !item.daHoanThanh, let d = HoaDonFormatting.parseIso(item.lastModified) else { return nil }
+        let f = DateFormatter()
+        f.dateFormat = Calendar.current.isDateInToday(d) ? "HH:mm" : "dd/MM"
+        return f.string(from: d)
+    }
 
     var body: some View {
         Button {
             onToggle(!item.daHoanThanh)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: item.daHoanThanh ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(item.daHoanThanh ? .brandPrimary : .textMuted)
-                    .font(.title3)
+                VStack(spacing: 2) {
+                    Image(systemName: item.daHoanThanh ? "checkmark.circle.fill" : "circle")
+                        .foregroundColor(item.daHoanThanh ? .brandPrimary : .textMuted)
+                        .font(.title3)
+                    if let gioCanLam {
+                        Text(gioCanLam)
+                            .font(.caption2).foregroundColor(.textMuted)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+                .frame(width: rongCotTick)
                 Text(item.ten)
                     .strikethrough(item.daHoanThanh)
                     .foregroundColor(item.daHoanThanh ? .textMuted : .primary)
