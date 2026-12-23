@@ -1074,7 +1074,7 @@ struct HoaDonDetailView: View {
 enum MoiCaiAppText {
     static let noiDung = """
     Đenn Coffee cảm ơn bạn đã ủng hộ quán!!!
-    Mời bạn tải App Đenn để đặt món nhanh hơn. Tặng bạn voucher -20%, và nhiều ưu đãi khác!
+    Mời bạn tải App Đenn để đặt món nhanh hơn. Tặng bạn voucher -20% và nhiều ưu đãi khác!
     https://appdathang.denncoffee.com
     """
 }
