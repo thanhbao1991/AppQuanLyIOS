@@ -127,6 +127,11 @@ struct TroLyView: View {
             // vào tab (MainTabView.chonTab, user 01/11/2026).
             if nhomCauHoi.contains(Self.nhomChiPhi) { cardNhom(Self.nhomChiPhi) }
 
+            // Máy chủ Contabo (chủ quán 23/12/2026): chỉ admin; không phụ thuộc backend — backend chết vẫn hiện để bật lại.
+            if Prefs.lastTaiKhoan.lowercased() == "admin" {
+                Section { MayChuContaboRow() }
+            }
+
             if let canhBao {
                 Section {
                     if canhBao.isEmpty {
