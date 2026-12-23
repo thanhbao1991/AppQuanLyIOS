@@ -285,7 +285,7 @@ struct MayChuTrangThaiCard: View {
 /// Mua qua Cloudflare, tự gia hạn ~1 tháng trước hạn (trang Cloudflare ghi Renews 31/08/2027), trừ thẻ Visa ••2608.
 enum TenMien {
     static let ten = "denncoffee.com"
-    static let gia = "khoảng 10,5 USD (≈ 281.000đ)"
+    static let gia = "khoảng 281.000đ"   // 10,46 USD (hoá đơn 30/09/2026); chỉ hiện tiền Việt (chủ quán 23/12/2026)
     static let the = "Visa •••• 2608"
     /// Các tên phải trỏ về máy chủ (A, proxied). `dr` là tunnel dự phòng — cloudflared tự quản, không đụng.
     static let banGhiMayChu = ["api", "appdathang", "open"].map { "\($0).denncoffee.com" }
@@ -805,7 +805,7 @@ struct MayChuContaboView: View {
             }
 
             Section("Tiền thuê máy chủ") {
-                Text("Tự trừ \(tt.giaThang) vào thẻ \(tt.phuongThuc) ngày \(tt.ngayTru) hằng tháng. Không cần làm gì.")
+                Text("Tự trừ khoảng 254.000đ vào thẻ \(tt.phuongThuc) ngày \(tt.ngayTru) hằng tháng. Không cần làm gì.")
                     .font(.subheadline)
                 if let n = tt.soNgayConThe, n < 60 {
                     Text(n < 0 ? "Thẻ đã HẾT HẠN — phải đổi thẻ trên trang Contabo, không máy chủ sẽ bị tắt."

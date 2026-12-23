@@ -107,7 +107,7 @@ struct LoginView: View {
                     VStack(spacing: 16) {
                         VStack(alignment: .trailing, spacing: 8) {
                             MayChuTrangThaiCard(kt: mayChu) { moMayChu = true }
-                            dongChiPhi("\(ttMayChu.giaThang)/tháng (≈ 254.000đ), tự trừ ngày \(ttMayChu.ngayTru) hằng tháng")
+                            dongChiPhi("≈ 254.000đ/tháng, tự trừ ngày \(ttMayChu.ngayTru) hằng tháng")
                             Button("Chi tiết") { moMayChu = true }
                                 .font(.footnote)
                         }
@@ -115,7 +115,7 @@ struct LoginView: View {
 
                         VStack(alignment: .trailing, spacing: 8) {
                             TenMienTrangThaiCard(kt: tenMien) { moTenMien = true }
-                            dongChiPhi("≈ 281.000đ/năm (10,5 USD), tự trừ khoảng cuối tháng 8")
+                            dongChiPhi("≈ 281.000đ/năm, tự trừ khoảng cuối tháng 8")
                             Button("Chi tiết") { moTenMien = true }
                                 .font(.footnote)
                         }
