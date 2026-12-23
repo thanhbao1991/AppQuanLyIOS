@@ -67,16 +67,6 @@ struct ContaboThanhToan: Codable, Equatable {
         guard let h = ngayHetHanThe else { return nil }
         return Calendar.current.dateComponents([.day], from: Date(), to: h).day
     }
-    /// Đã trả tới: lần trừ kế tiếp SAU hôm nay (hôm nay là ngày trừ thì coi như đã trừ xong).
-    var daTraToiChu: String {
-        let cal = Calendar.current
-        let maiNay = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date())) ?? Date()
-        var c = cal.dateComponents([.year, .month], from: maiNay)
-        c.day = ngayTru
-        var d = cal.date(from: c) ?? maiNay
-        if d < maiNay { c.month = (c.month ?? 1) + 1; d = cal.date(from: c) ?? d }
-        let f = DateFormatter(); f.dateFormat = "dd/MM/yyyy"; return f.string(from: d)
-    }
     var lanTruKeTiep: Date {
         let cal = Calendar.current
         let hom = cal.startOfDay(for: Date())
@@ -252,11 +242,6 @@ struct MayChuTrangThaiCard: View {
                 Text(kt.tieuDe).font(.headline)
                 Spacer(minLength: 0)
             }
-            // Contabo không có API thanh toán → hạn tính theo lịch trừ tiền nhập tay (ngày 23 hằng tháng).
-            // Hợp đồng bị huỷ thì API báo cancelDate (dòng đỏ dưới).
-            Text("Còn hạn tới \(ContaboThanhToan.lay().daTraToiChu) — tự trừ ngày \(ContaboThanhToan.lay().ngayTru) hằng tháng.")
-                .font(.subheadline).foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             if kt.biHuy {
                 Text("Contabo báo hợp đồng thuê bị HUỶ — nhờ người kỹ thuật ngay.")
                     .font(.subheadline.weight(.semibold)).foregroundColor(.red)
