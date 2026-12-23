@@ -1073,8 +1073,8 @@ struct HoaDonDetailView: View {
 /// Chỉ copy để nhân viên dán gửi tay — không tự gửi (Zalo/Facebook cấm nhắn tự động).
 enum MoiCaiAppText {
     static let noiDung = """
-    Đenn cảm ơn bạn đã ủng hộ quán nha!
-    Mời bạn tải App Đenn để đặt món nhanh hơn. Tặng bạn voucher -20% khi đăng kí app!
+    Đenn Coffee cảm ơn bạn đã ủng hộ quán!!!
+    Mời bạn tải App Đenn để đặt món nhanh hơn. Tặng bạn voucher -20%, và nhiều ưu đãi khác!
     https://appdathang.denncoffee.com
     """
 }
