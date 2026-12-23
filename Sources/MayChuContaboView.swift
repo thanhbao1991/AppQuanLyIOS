@@ -274,13 +274,21 @@ struct MayChuTrangThaiCard: View {
     }
 }
 
-/// Tên miền denncoffee.com (chủ quán 23/12/2026: hiện ra ngoài như máy chủ, chữ đơn giản cho vợ đọc; "tên miền ko có
-/// kiểm tra à" → hỏi ngày hết hạn THẬT ở RDAP công khai của Verisign (cơ quan quản lý .com, không cần khoá, không qua
-/// backend/Cloudflare). Mua qua Cloudflare, tự gia hạn mỗi năm khoảng 30/09, trừ thẻ Visa ••2608.
+/// Tên miền denncoffee.com (chủ quán 23/12/2026: hiện ra ngoài như máy chủ, chữ đơn giản cho vợ đọc).
+/// Kiểm tra 2 thứ:
+///  1. Hạn: ngày hết hạn THẬT ở RDAP công khai của Verisign (cơ quan quản lý .com, không cần khoá).
+///  2. Bản ghi DNS (chủ quán: "kiểm tra có trỏ đến IP máy chủ ko, các record có ổn ko, ko ổn có button set lại"):
+///     api / appdathang / open phải là bản ghi A → IP máy chủ (Contabo báo), bật proxy Cloudflare. Đọc + sửa bằng
+///     Cloudflare API token (Zone Read + DNS Edit, chỉ zone denncoffee.com) cất Keychain máy này. Bản ghi đang là
+///     CNAME tới tunnel (*.cfargotunnel.com) = đang chạy DỰ PHÒNG trên máy dev (RECOVERY.md) → cố ý, KHÔNG sửa.
+///     Laptop quầy + máy dev làm cùng việc luân phiên (scripts/canh-vps-contabo.ps1).
+/// Mua qua Cloudflare, tự gia hạn ~1 tháng trước hạn (trang Cloudflare ghi Renews 31/08/2027), trừ thẻ Visa ••2608.
 enum TenMien {
     static let ten = "denncoffee.com"
     static let gia = "khoảng 10,5 USD (≈ 281.000đ)"
     static let the = "Visa •••• 2608"
+    /// Các tên phải trỏ về máy chủ (A, proxied). `dr` là tunnel dự phòng — cloudflared tự quản, không đụng.
+    static let banGhiMayChu = ["api", "appdathang", "open"].map { "\($0).denncoffee.com" }
     private static let rdap = URL(string: "https://rdap.verisign.com/com/v1/domain/denncoffee.com")!
 
     /// Ngày hết hạn theo cơ quan quản lý .com; nil nếu không hỏi được.
@@ -296,16 +304,170 @@ enum TenMien {
         else { return nil }
         return ISO8601DateFormatter().date(from: s)
     }
+
+    /// Không có token Cloudflare: ít nhất hỏi DNS công khai xem api.denncoffee.com còn phân giải được không.
+    static func phanGiaiDuoc() async -> Bool? {
+        var c = URLComponents(string: "https://cloudflare-dns.com/dns-query")!
+        c.queryItems = [URLQueryItem(name: "name", value: "api.denncoffee.com"), URLQueryItem(name: "type", value: "A")]
+        var r = URLRequest(url: c.url!)
+        r.timeoutInterval = 10
+        r.setValue("application/dns-json", forHTTPHeaderField: "Accept")
+        guard let kq = try? await URLSession.shared.data(for: r),
+              let j = try? JSONSerialization.jsonObject(with: kq.0) as? [String: Any] else { return nil }
+        return !((j["Answer"] as? [Any]) ?? []).isEmpty
+    }
+}
+
+/// Cloudflare API token (Keychain, chỉ máy này).
+enum CloudflareToken {
+    private static var truyVan: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "com.denncoffee.appquanly.cloudflare",
+         kSecAttrAccount as String: "dns"]
+    }
+    static func lay() -> String? {
+        var q = truyVan
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var kq: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &kq) == errSecSuccess, let d = kq as? Data,
+              let s = String(data: d, encoding: .utf8), !s.isEmpty else { return nil }
+        return s
+    }
+    static func luu(_ s: String) {
+        SecItemDelete(truyVan as CFDictionary)
+        var q = truyVan
+        q[kSecValueData as String] = Data(s.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+    static func xoa() { SecItemDelete(truyVan as CFDictionary) }
+}
+
+enum CloudflareDNS {
+    struct Loi: LocalizedError { let errorDescription: String? }
+
+    private static func goi(_ path: String, method: String = "GET", body: [String: Any]? = nil,
+                            token: String) async throws -> [String: Any] {
+        var r = URLRequest(url: URL(string: "https://api.cloudflare.com/client/v4\(path)")!)
+        r.httpMethod = method
+        r.timeoutInterval = 20
+        r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body {
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (d, resp) = try await URLSession.shared.data(for: r)
+        let ma = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], (j["success"] as? Bool) == true else {
+            throw Loi(errorDescription: ma == 401 || ma == 403 ? "Cloudflare từ chối token (sai hoặc thiếu quyền)"
+                                                              : "Cloudflare trả lỗi \(ma)")
+        }
+        return j
+    }
+
+    static func zoneId(_ token: String) async throws -> String {
+        let j = try await goi("/zones?name=\(TenMien.ten)", token: token)
+        guard let id = (j["result"] as? [[String: Any]])?.first?["id"] as? String else {
+            throw Loi(errorDescription: "Token không thấy tên miền \(TenMien.ten)")
+        }
+        return id
+    }
+
+    static func banGhi(_ token: String, zone: String) async throws -> [[String: Any]] {
+        let j = try await goi("/zones/\(zone)/dns_records?per_page=100", token: token)
+        return j["result"] as? [[String: Any]] ?? []
+    }
+
+    /// Lỗi của từng tên (rỗng = ổn) + có tên nào đang chạy dự phòng (tunnel) không.
+    static func kiemTra(_ ds: [[String: Any]], ip: String) -> (loi: [String], duPhong: Bool) {
+        var loi: [String] = [], duPhong = false
+        for ten in TenMien.banGhiMayChu {
+            let ngan = ten.replacingOccurrences(of: ".denncoffee.com", with: "")
+            guard let b = ds.first(where: { ($0["name"] as? String) == ten }) else { loi.append("\(ngan): bị mất"); continue }
+            let loai = b["type"] as? String ?? "", nd = b["content"] as? String ?? ""
+            if loai == "CNAME" && nd.hasSuffix(".cfargotunnel.com") { duPhong = true; continue }
+            if loai != "A" { loi.append("\(ngan): sai loại (\(loai))"); continue }
+            if nd != ip { loi.append("\(ngan): trỏ sai địa chỉ (\(nd))") }
+            if (b["proxied"] as? Bool) != true { loi.append("\(ngan): tắt bảo vệ Cloudflare") }
+        }
+        return (loi, duPhong)
+    }
+
+    /// Đặt lại như chuẩn: tạo bản ghi mất, sửa bản ghi sai. Không đụng bản ghi đang trỏ tunnel dự phòng.
+    static func datLai(_ token: String, zone: String, ds: [[String: Any]], ip: String) async throws {
+        for ten in TenMien.banGhiMayChu {
+            let body: [String: Any] = ["type": "A", "name": ten, "content": ip, "proxied": true, "ttl": 1]
+            if let b = ds.first(where: { ($0["name"] as? String) == ten }) {
+                let loai = b["type"] as? String ?? "", nd = b["content"] as? String ?? ""
+                if loai == "CNAME" && nd.hasSuffix(".cfargotunnel.com") { continue }
+                if loai == "A" && nd == ip && (b["proxied"] as? Bool) == true { continue }
+                guard let id = b["id"] as? String else { continue }
+                _ = try await goi("/zones/\(zone)/dns_records/\(id)", method: "PUT", body: body, token: token)
+            } else {
+                _ = try await goi("/zones/\(zone)/dns_records", method: "POST", body: body, token: token)
+            }
+        }
+    }
 }
 
 @MainActor
 final class TenMienKiemTra: ObservableObject {
     @Published var daKiemTra = false
     @Published var hetHan: Date?
+    /// nil = chưa biết / không kiểm tra được.
+    @Published var dnsOn: Bool?
+    @Published var dnsLoi: [String] = []
+    @Published var duPhong = false
+    @Published var loi: String?
+    @Published var thongBao: String?
+    @Published var dangSua = false
+    private var ip: String?
+
+    var coToken: Bool { CloudflareToken.lay() != nil }
+
+    /// IP máy chủ: Contabo báo (đúng nhất); không có thông tin Contabo thì lấy IP mà đa số bản ghi đang trỏ.
+    private func layIp(_ ds: [[String: Any]]) async -> String? {
+        if let i = ContaboApiInfo.lay(), i.daDu, let t = try? await ContaboAPI.trangThai(i), let ip = t.ip { return ip }
+        let cac = ds.filter { TenMien.banGhiMayChu.contains($0["name"] as? String ?? "") && ($0["type"] as? String) == "A" }
+            .compactMap { $0["content"] as? String }
+        return Dictionary(grouping: cac, by: { $0 }).max(by: { $0.value.count < $1.value.count })?.key
+    }
 
     func tai() async {
-        hetHan = await TenMien.ngayHetHan()
+        loi = nil
+        async let han = TenMien.ngayHetHan()
+        if let tk = CloudflareToken.lay() {
+            do {
+                let z = try await CloudflareDNS.zoneId(tk)
+                let ds = try await CloudflareDNS.banGhi(tk, zone: z)
+                if let ip = await layIp(ds) {
+                    self.ip = ip
+                    let kq = CloudflareDNS.kiemTra(ds, ip: ip)
+                    dnsLoi = kq.loi; duPhong = kq.duPhong; dnsOn = kq.loi.isEmpty
+                } else { dnsOn = nil; loi = "Không biết IP máy chủ để so" }
+            } catch { dnsOn = nil; loi = error.localizedDescription }
+        } else {
+            let ok = await TenMien.phanGiaiDuoc()
+            dnsOn = ok == false ? false : nil
+            dnsLoi = ok == false ? ["api: không tìm thấy địa chỉ"] : []
+        }
+        hetHan = await han
         daKiemTra = true
+    }
+
+    func datLai() async {
+        guard let tk = CloudflareToken.lay() else { return }
+        dangSua = true; thongBao = nil; loi = nil
+        defer { dangSua = false }
+        do {
+            let z = try await CloudflareDNS.zoneId(tk)
+            let ds = try await CloudflareDNS.banGhi(tk, zone: z)
+            guard let ipMoi = await layIp(ds) ?? self.ip else { loi = "Không biết IP máy chủ"; return }
+            try await CloudflareDNS.datLai(tk, zone: z, ds: ds, ip: ipMoi)
+            await tai()
+            thongBao = dnsOn == true ? "Đã sửa xong. App sẽ chạy lại sau vài phút." : nil
+        } catch { loi = error.localizedDescription }
     }
 
     var soNgayCon: Int? {
@@ -317,56 +479,114 @@ final class TenMienKiemTra: ObservableObject {
         let f = DateFormatter(); f.dateFormat = "dd/MM/yyyy"; f.timeZone = TimeZone(secondsFromGMT: 7 * 3600)
         return f.string(from: h)
     }
-    /// Cloudflare tự gia hạn trước hạn vài tuần; còn < 30 ngày mà chưa gia hạn = có thể thẻ bị từ chối.
+    /// Cloudflare gia hạn ~30 ngày trước hạn; còn < 25 ngày mà chưa gia hạn = có thể thẻ bị từ chối.
     var mau: Color {
         guard daKiemTra else { return .orange }
-        guard let n = soNgayCon else { return .gray }
-        return n < 0 ? .red : (n < 30 ? .orange : .green)
+        if dnsOn == false || (soNgayCon ?? 1) < 0 { return .red }
+        if let n = soNgayCon, n < 25 { return .orange }
+        if duPhong { return .orange }
+        return dnsOn == true || soNgayCon != nil ? .green : .gray
     }
-    var dongPhu: String {
+    var dongDns: String? {
         guard daKiemTra else { return "Đang kiểm tra…" }
-        guard let n = soNgayCon else { return "Chưa kiểm tra được (mạng yếu?). Tự gia hạn mỗi năm khoảng 30/09." }
-        if n < 0 { return "ĐÃ HẾT HẠN từ \(hetHanChu) — app khách sẽ không vào được. Nạp tiền vào thẻ rồi nhờ người kỹ thuật." }
-        if n < 30 { return "Còn \(n) ngày là hết hạn (\(hetHanChu)) mà chưa tự gia hạn — kiểm tra tiền trong thẻ." }
-        return "Còn hạn đến \(hetHanChu), tự gia hạn, không cần làm gì."
+        if dnsOn == false { return "Cài đặt tên miền bị SAI — bấm Sửa lại tên miền." }
+        if duPhong { return "Đang chạy máy chủ dự phòng (máy dev) — cố ý, không cần sửa." }
+        if dnsOn == true { return "Trỏ đúng máy chủ." }
+        return nil
+    }
+    var dongHan: String {
+        guard daKiemTra else { return "" }
+        guard let n = soNgayCon else { return "Chưa kiểm tra được hạn (mạng yếu?)." }
+        if n < 0 { return "ĐÃ HẾT HẠN từ \(hetHanChu) — nạp tiền vào thẻ rồi nhờ người kỹ thuật." }
+        if n < 25 { return "Còn \(n) ngày là hết hạn (\(hetHanChu)) mà chưa tự gia hạn — kiểm tra tiền trong thẻ." }
+        return "Còn hạn đến \(hetHanChu), tự gia hạn."
     }
 }
 
-/// Một dòng tên miền: chấm màu + câu ngắn (kiểm tra thật mỗi lần mở).
+/// Chấm màu + tên + 1–2 dòng ngắn.
 struct TenMienDong: View {
-    @StateObject private var kt = TenMienKiemTra()
+    @ObservedObject var kt: TenMienKiemTra
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Circle().fill(kt.mau).frame(width: 14, height: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Tên miền \(TenMien.ten)").font(.headline)
-                Text(kt.dongPhu)
-                    .font(.subheadline)
-                    .foregroundColor((kt.mau == .red || (kt.mau == .orange && kt.daKiemTra)) ? kt.mau : .secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let d = kt.dongDns {
+                    Text(d).font(.subheadline).foregroundColor(kt.dnsOn == false ? .red : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !kt.dongHan.isEmpty {
+                    Text(kt.dongHan).font(.subheadline)
+                        .foregroundColor((kt.soNgayCon ?? 999) < 25 && kt.hetHan != nil ? .red : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 0)
         }
-        .task { await kt.tai() }
+    }
+}
+
+/// Thẻ tên miền + nút "Sửa lại tên miền" (sáng khi bản ghi sai, mờ khi ổn) — giống thẻ máy chủ.
+struct TenMienTrangThaiCard: View {
+    @ObservedObject var kt: TenMienKiemTra
+    /// Chưa có token Cloudflare mà bấm Sửa → mở chỗ nhập.
+    var canNhapToken: () -> Void = {}
+    @State private var hoi = false
+
+    private var nutSang: Bool { kt.dnsOn == false && !kt.dangSua }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TenMienDong(kt: kt)
+            Button {
+                if kt.coToken { hoi = true } else { canNhapToken() }
+            } label: {
+                HStack {
+                    if kt.dangSua { ProgressView().tint(.white) } else { Image(systemName: "arrow.triangle.2.circlepath") }
+                    Text(kt.dangSua ? "Đang sửa…" : "Sửa lại tên miền")
+                }
+                .font(.headline)
+                .foregroundColor(nutSang ? .white : Color(.secondaryLabel))
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(nutSang ? Color.red : Color(.systemGray5), in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .disabled(!nutSang)
+            if kt.dnsOn == false && !kt.dnsLoi.isEmpty {
+                Text(kt.dnsLoi.joined(separator: "\n")).font(.footnote).foregroundColor(.secondary)
+            }
+            if let t = kt.thongBao { Text(t).font(.subheadline).foregroundColor(.secondary) }
+            if let l = kt.loi { Text(l).font(.footnote).foregroundColor(.red) }
+        }
+        .confirmationDialog("Sửa lại tên miền?", isPresented: $hoi, titleVisibility: .visible) {
+            Button("Sửa lại như chuẩn") { Task { await kt.datLai() } }
+            Button("Huỷ", role: .cancel) {}
+        } message: {
+            Text("Đặt lại api, appdathang, open trỏ về máy chủ như lúc đang chạy bình thường.")
+        }
     }
 }
 
 /// Màn chi tiết tên miền — tách riêng khỏi màn Máy chủ (chủ quán 23/12/2026).
 struct TenMienView: View {
     @Environment(\.openURL) private var openURL
+    @StateObject private var kt = TenMienKiemTra()
+    @State private var nhapToken = false
+    @State private var coToken = CloudflareToken.lay() != nil
     private static let trangCloudflare = URL(string: "https://dash.cloudflare.com/")!
 
     var body: some View {
         List {
             Section {
-                TenMienDong().padding(.vertical, 6)
+                TenMienTrangThaiCard(kt: kt) { nhapToken = true }.padding(.vertical, 6)
             } footer: {
-                Text("Tên miền là địa chỉ để app khách, app quản lý và máy quầy tìm tới máy chủ. Hết hạn thì mọi app ngừng chạy.")
+                Text("Tên miền là địa chỉ để app khách, app quản lý và máy quầy tìm tới máy chủ. Sai hoặc hết hạn thì mọi app ngừng chạy.")
             }
 
             Section("Tiền tên miền") {
-                Text("Trả qua Cloudflare, mỗi năm \(TenMien.gia), tự trừ thẻ \(TenMien.the) khoảng ngày 30/09. Không cần làm gì.")
+                Text("Trả qua Cloudflare, mỗi năm \(TenMien.gia), tự trừ thẻ \(TenMien.the) khoảng cuối tháng 8. Không cần làm gì.")
                     .font(.subheadline)
             }
 
@@ -375,29 +595,75 @@ struct TenMienView: View {
                     Button {
                         openURL(Self.trangCloudflare)
                     } label: {
-                        Label("Mở trang tên miền Cloudflare", systemImage: "globe")
+                        Label("Mở trang Cloudflare", systemImage: "globe")
                     }
-                    Text("Ngày hết hạn lấy trực tiếp từ cơ quan quản lý .com (RDAP Verisign). Cloudflare tự gia hạn; " +
-                         "hoá đơn ở Manage Account → Billing → Invoices.")
+                    Button(coToken ? "Sửa Cloudflare API token" : "Nhập Cloudflare API token") { nhapToken = true }
+                    if coToken {
+                        Button("Xoá token khỏi máy này", role: .destructive) {
+                            CloudflareToken.xoa(); coToken = false
+                            Task { await kt.tai() }
+                        }
+                    }
+                    Text("Hạn lấy từ cơ quan quản lý .com (RDAP Verisign). Bản ghi chuẩn: api, appdathang, open = A → IP máy chủ " +
+                         "(Contabo báo), bật proxy. CNAME tới tunnel = đang chạy dự phòng, không sửa. Token cần quyền Zone Read + " +
+                         "DNS Edit cho denncoffee.com. Laptop quầy và máy dev cũng tự kiểm tra + sửa luân phiên 5 phút/lần.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
         }
         .navigationTitle("Tên miền")
         .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await kt.tai() }
+        .task { await kt.tai() }
+        .sheet(isPresented: $nhapToken) {
+            CloudflareTokenForm { tk in
+                CloudflareToken.luu(tk); coToken = true
+                Task { await kt.tai() }
+            }
+        }
+    }
+}
+
+struct CloudflareTokenForm: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var token = ""
+    let luu: (String) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("Dán Cloudflare API token", text: $token)
+                } footer: {
+                    Text("Tạo ở dash.cloudflare.com → My Profile → API Tokens, quyền Zone Read + DNS Edit cho denncoffee.com. " +
+                         "Chỉ lưu trong Keychain của iPhone này.")
+                }
+            }
+            .navigationTitle("Cloudflare")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Huỷ") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lưu") { luu(token); dismiss() }.disabled(token.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
     }
 }
 
 /// Dòng tên miền trong Trợ lý ảo.
 struct TenMienRow: View {
+    @StateObject private var kt = TenMienKiemTra()
     var body: some View {
-        NavigationLink { TenMienView() } label: { TenMienDong() }
+        NavigationLink { TenMienView() } label: { TenMienDong(kt: kt) }
+            .task { await kt.tai() }
     }
 }
 
+
 /// Nhắc giữ tiền trong thẻ (chủ quán 23/12/2026: "nhắc vợ tôi nhớ duy trì tiền trong thẻ").
-/// Thẻ Visa ••2608 bị trừ tự động: máy chủ Contabo ~254.000đ/tháng (ngày 23), tên miền ~281.000đ/năm (30/09),
-/// Apple Developer ~2.299.000đ/năm (cuối tháng 9) → tháng 9 trừ nhiều nhất ~2,9 triệu.
+/// Thẻ Visa ••2608 bị trừ tự động: máy chủ Contabo ~254.000đ/tháng (ngày 23), tên miền ~281.000đ/năm (cuối tháng 8),
+/// Apple Developer ~2.299.000đ/năm (cuối tháng 9) → tháng 9 trừ nhiều nhất ~2,6 triệu; để 3 triệu cho dư.
 struct NhacTienTheDong: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -405,7 +671,7 @@ struct NhacTienTheDong: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Nhớ giữ tiền trong thẻ Visa •••• 2608").font(.headline)
                 Text("Máy chủ, tên miền và Apple đều tự trừ tiền vào thẻ này. Luôn để trong thẻ ít nhất 3 triệu " +
-                     "(cuối tháng 9 trừ nhiều nhất, khoảng 2,9 triệu). Thẻ hết tiền thì app sẽ ngừng chạy.")
+                     "(cuối tháng 9 trừ nhiều nhất, khoảng 2,6 triệu). Thẻ hết tiền thì app sẽ ngừng chạy.")
                     .font(.subheadline).foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

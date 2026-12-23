@@ -21,6 +21,7 @@ struct LoginView: View {
     @State private var moMayChu = false
     @StateObject private var mayChu = MayChuKiemTra()
     @State private var moTenMien = false
+    @StateObject private var tenMien = TenMienKiemTra()
     private let ttMayChu = ContaboThanhToan.lay()
 
     /// Dòng chi phí trên thẻ máy chủ / tên miền (chủ quán 23/12/2026: "cho chi phí lên các card").
@@ -113,8 +114,8 @@ struct LoginView: View {
                         .modifier(TheTrang())
 
                         VStack(alignment: .trailing, spacing: 8) {
-                            TenMienDong()
-                            dongChiPhi("≈ 281.000đ/năm (10,5 USD), tự trừ khoảng ngày 30/09")
+                            TenMienTrangThaiCard(kt: tenMien) { moTenMien = true }
+                            dongChiPhi("≈ 281.000đ/năm (10,5 USD), tự trừ khoảng cuối tháng 8")
                             Button("Chi tiết") { moTenMien = true }
                                 .font(.footnote)
                         }
@@ -128,6 +129,7 @@ struct LoginView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 24)
                     .task { await mayChu.tai() }
+                    .task { await tenMien.tai() }
                 }
                 }
             }
@@ -144,6 +146,7 @@ struct LoginView: View {
                 TenMienView()
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Đóng") { moTenMien = false } } }
             }
+            .onDisappear { Task { await tenMien.tai() } }
         }
         .task {
             if !manualMode && !RuntimeEnv.isRunningUnitTests {
