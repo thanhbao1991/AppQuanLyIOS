@@ -620,9 +620,6 @@ struct TenMienTrangThaiCard: View {
             }
             .buttonStyle(.plain)
             .disabled(!nutSang)
-            if kt.dnsOn == false && !kt.dnsLoi.isEmpty {
-                Text(kt.dnsLoi.joined(separator: "\n")).font(.footnote).foregroundColor(.secondary)
-            }
             if let t = kt.thongBao { Text(t).font(.subheadline).foregroundColor(.secondary) }
             if let l = kt.loi { Text(l).font(.footnote).foregroundColor(.red) }
         }
@@ -651,7 +648,7 @@ struct TenMienView: View {
             }
 
             Section("Tiền tên miền") {
-                Text("Trả qua Cloudflare, mỗi năm \(TenMien.gia), tự trừ thẻ \(TenMien.the) khoảng cuối tháng 8. Không cần làm gì.")
+                Text("281.000đ mỗi năm, tự trừ thẻ •••• 2608 cuối tháng 8.")
                     .font(.subheadline)
                 // Trang hoá đơn Cloudflare (chủ quán 23/12/2026). Dạng ?to=/:account/… để không ghi mã tài khoản vào repo công khai.
                 Button {
@@ -742,9 +739,9 @@ struct NhacTienTheDong: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "creditcard.fill").foregroundColor(.orange)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Nhớ giữ tiền trong thẻ Visa •••• 2608").font(.headline)
-                Text("Máy chủ, tên miền và Apple đều tự trừ tiền vào thẻ này. Luôn để trong thẻ ít nhất 3 triệu " +
-                     "(cuối tháng 9 trừ nhiều nhất, khoảng 2,6 triệu). Thẻ hết tiền thì app sẽ ngừng chạy.")
+                // Giữ mọi thứ đơn giản nhất (chủ quán 23/12/2026): 1 câu việc cần làm + 1 câu lý do.
+                Text("Giữ ít nhất 3 triệu trong thẻ Visa •••• 2608").font(.headline)
+                Text("Máy chủ, tên miền, Apple tự trừ tiền ở thẻ này.")
                     .font(.subheadline).foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -803,7 +800,7 @@ struct MayChuContaboView: View {
             }
 
             Section("Tiền thuê máy chủ") {
-                Text("Tự trừ khoảng 254.000đ vào thẻ \(tt.phuongThuc) ngày \(tt.ngayTru) hằng tháng. Không cần làm gì.")
+                Text("254.000đ mỗi tháng, tự trừ thẻ •••• 2608 ngày \(tt.ngayTru).")
                     .font(.subheadline)
                 if let n = tt.soNgayConThe, n < 60 {
                     Text(n < 0 ? "Thẻ đã HẾT HẠN — phải đổi thẻ trên trang Contabo, không máy chủ sẽ bị tắt."
