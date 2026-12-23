@@ -83,6 +83,8 @@ struct LoginView: View {
                     // Thẻ máy chủ (chủ quán 23/12/2026: "làm đơn giản thôi"): trạng thái + nút Bật (mờ khi ổn).
                     VStack(alignment: .trailing, spacing: 8) {
                         MayChuTrangThaiCard(kt: mayChu) { moMayChu = true }
+                        Divider().padding(.vertical, 4)
+                        TenMienDong()
                         Button("Chi tiết") { moMayChu = true }
                             .font(.footnote)
                     }

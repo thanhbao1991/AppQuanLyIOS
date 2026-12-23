@@ -274,6 +274,42 @@ struct MayChuTrangThaiCard: View {
     }
 }
 
+/// Tên miền denncoffee.com (chủ quán 23/12/2026: hiện ra ngoài như máy chủ, chữ đơn giản cho vợ đọc).
+/// Mua qua Cloudflare, tự gia hạn mỗi năm ngày 30/09, trừ thẻ Visa ••2608 (~10,46 USD). Không có API gọi từ app
+/// (Cloudflare API bị chặn) → số cố định theo trang Cloudflare 23/12/2026; đổi thẻ/đổi nơi mua thì sửa ở đây.
+enum TenMien {
+    static let ten = "denncoffee.com"
+    static let ngay = 30, thang = 9
+    static let gia = "khoảng 10,5 USD (≈ 281.000đ)"
+    static let the = "Visa •••• 2608"
+
+    /// Lần gia hạn tới (30/09 năm nay, qua rồi thì năm sau).
+    static var lanToi: Date {
+        let cal = Calendar.current
+        let hom = cal.startOfDay(for: Date())
+        var c = DateComponents(); c.year = cal.component(.year, from: hom); c.month = thang; c.day = ngay
+        if let d = cal.date(from: c), d >= hom { return d }
+        c.year = (c.year ?? 2027) + 1
+        return cal.date(from: c) ?? hom
+    }
+    static var lanToiChu: String { let f = DateFormatter(); f.dateFormat = "dd/MM/yyyy"; return f.string(from: lanToi) }
+}
+
+/// Một dòng tên miền: chấm xanh + câu ngắn.
+struct TenMienDong: View {
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Circle().fill(Color.green).frame(width: 14, height: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tên miền \(TenMien.ten)").font(.headline)
+                Text("Tự gia hạn ngày \(TenMien.lanToiChu), không cần làm gì.")
+                    .font(.subheadline).foregroundColor(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
 /// Dòng tóm tắt trong Trợ lý ảo.
 struct MayChuContaboRow: View {
     @StateObject private var kt = MayChuKiemTra()
@@ -321,6 +357,14 @@ struct MayChuContaboView: View {
             Section {
                 MayChuTrangThaiCard(kt: kt) { suaApi = true }
                     .padding(.vertical, 6)
+            }
+
+            Section {
+                TenMienDong()
+                Text("Trả qua Cloudflare, mỗi năm \(TenMien.gia), tự trừ thẻ \(TenMien.the).")
+                    .font(.subheadline)
+            } header: {
+                Text("Tên miền (địa chỉ của app)")
             }
 
             Section("Tiền thuê máy chủ") {
