@@ -254,11 +254,11 @@ struct MayChuTrangThaiCard: View {
                     Text(kt.dangBat ? "Đang bật…" : "Bật máy chủ")
                 }
                 .font(.headline)
-                .foregroundColor(.white)
+                // Mờ = nền xám chữ xám vẫn đọc được (bản đầu chữ trắng trên nền hồng nhạt gần như vô hình).
+                .foregroundColor(nutSang ? .white : Color(.secondaryLabel))
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
-                .background(Color.red, in: RoundedRectangle(cornerRadius: 14))
-                .opacity(nutSang ? 1 : 0.3)
+                .background(nutSang ? Color.red : Color(.systemGray5), in: RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.plain)
             .disabled(!nutSang)

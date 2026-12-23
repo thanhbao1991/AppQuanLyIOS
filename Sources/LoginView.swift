@@ -91,8 +91,10 @@ struct LoginView: View {
                         RoundedRectangle(cornerRadius: 24)
                             .fill(Color(.secondarySystemGroupedBackground))
                     )
+                    // Cùng khung với thẻ đăng nhập phía trên (padding 28 + tối đa 400) để hai thẻ rộng bằng nhau.
                     .padding(.horizontal, 28)
-                    .frame(maxWidth: 456)
+                    .frame(maxWidth: 400)
+                    .frame(maxWidth: .infinity)
                     .padding(.bottom, 24)
                     .task { await mayChu.tai() }
                 }
