@@ -1,5 +1,14 @@
 import SwiftUI
 
+/// Nền thẻ trắng bo góc dưới form đăng nhập (thẻ máy chủ, thẻ tên miền).
+private struct TheTrang: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(20)
+            .background(RoundedRectangle(cornerRadius: 24).fill(Color(.secondarySystemGroupedBackground)))
+    }
+}
+
 struct LoginView: View {
     @Binding var isLoggedIn: Bool
     @State private var taiKhoan = Prefs.lastTaiKhoan
@@ -81,19 +90,18 @@ struct LoginView: View {
 
                 if ContaboApiInfo.lay()?.daDu == true || errorText != nil {
                     // Thẻ máy chủ (chủ quán 23/12/2026: "làm đơn giản thôi"): trạng thái + nút Bật (mờ khi ổn).
-                    VStack(alignment: .trailing, spacing: 8) {
-                        MayChuTrangThaiCard(kt: mayChu) { moMayChu = true }
-                        Divider().padding(.vertical, 4)
-                        TenMienDong()
-                        Button("Chi tiết") { moMayChu = true }
-                            .font(.footnote)
+                    // Mỗi thứ một thẻ (chủ quán 23/12/2026): máy chủ, tên miền.
+                    VStack(spacing: 16) {
+                        VStack(alignment: .trailing, spacing: 8) {
+                            MayChuTrangThaiCard(kt: mayChu) { moMayChu = true }
+                            Button("Chi tiết") { moMayChu = true }
+                                .font(.footnote)
+                        }
+                        .modifier(TheTrang())
+
+                        TenMienDong().modifier(TheTrang())
                     }
-                    .padding(20)
-                    .background(
-                        RoundedRectangle(cornerRadius: 24)
-                            .fill(Color(.secondarySystemGroupedBackground))
-                    )
-                    // Cùng khung với thẻ đăng nhập phía trên (padding 28 + tối đa 400) để hai thẻ rộng bằng nhau.
+                    // Cùng khung với thẻ đăng nhập phía trên (padding 28 + tối đa 400) để các thẻ rộng bằng nhau.
                     .padding(.horizontal, 28)
                     .frame(maxWidth: 400)
                     .frame(maxWidth: .infinity)
