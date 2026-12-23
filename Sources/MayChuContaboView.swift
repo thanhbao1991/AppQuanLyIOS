@@ -648,8 +648,6 @@ struct TenMienView: View {
         List {
             Section {
                 TenMienTrangThaiCard(kt: kt) { nhapToken = true }.padding(.vertical, 6)
-            } footer: {
-                Text("Tên miền là địa chỉ để app khách, app quản lý và máy quầy tìm tới máy chủ. Sai hoặc hết hạn thì mọi app ngừng chạy.")
             }
 
             Section("Tiền tên miền") {
