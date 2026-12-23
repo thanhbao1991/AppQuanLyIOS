@@ -642,6 +642,11 @@ private struct HoaDonRowView: View {
     /// Chỉ hiện dòng tên món khi đang tìm kiếm (để thấy đơn khớp vì món nào) — bình thường thẻ đơn
     /// giữ gọn như cũ.
     var showMon = false
+    /// 23/12/2026 chủ quán "canh thẳng hàng": cột phải (tiền + nhãn) rộng CỐ ĐỊNH, cột trái giãn hết phần
+    /// còn lại → mốc "x phút" mọi thẻ thẳng một cột. Trước cột phải co theo nhãn ("Chuyển khoản" rộng hơn
+    /// "Chưa thoát") và cột trái co theo tên/địa chỉ nên "x phút" lệch từng thẻ. Chữ dài (nhãn, dòng đã
+    /// trả) tự co chữ (minimumScaleFactor) để vừa cột.
+    @ScaledMetric(relativeTo: .subheadline) private var rongCotPhai: CGFloat = 100
 
     /// Chỉ 3 trạng thái đã-xử-lý — "Chưa thu" bị bỏ hẳn (không mang thông tin gì mới, phần lớn đơn
     /// đang ở trạng thái này nên hiện lên toàn màn hình đầy badge xám vô nghĩa).
@@ -780,7 +785,7 @@ private struct HoaDonRowView: View {
                     Text(mon).font(.footnote).foregroundColor(.textMuted).lineLimit(1)
                 }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 4) {
                 if shipTiNuaChuyenKhoan {
                     HStack(spacing: 3) {
@@ -793,6 +798,7 @@ private struct HoaDonRowView: View {
                     .clipShape(Capsule())
                 }
                 Text(HoaDonFormatting.money(item.thanhTien)).font(.subheadline.bold())
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 if let statusText {
                     HStack(spacing: 3) {
                         if item.isBank == true, item.isAutoBank == true {
@@ -808,9 +814,10 @@ private struct HoaDonRowView: View {
                 }
                 if let daTraText {
                     Text(daTraText).font(.caption2).foregroundColor(.textMuted)
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
+            .frame(width: rongCotPhai, alignment: .trailing)
         }
         .padding(12)
         // 02/11/2026: cả thẻ đổ màu phân loại (đúng màu nền tròn icon cũ: 16% trên nền trắng) — icon
