@@ -42,19 +42,23 @@ struct ContaboApiInfo: Codable, Equatable {
     static func xoa() { SecItemDelete(truyVan as CFDictionary) }
 }
 
-/// Lịch trừ tiền Contabo — nhập tay (Contabo không có API hoá đơn). Mặc định theo trang Billing 23/12/2026.
-struct ContaboThanhToan: Codable, Equatable {
-    var giaThang = "9,70 USD"
-    var ngayTru = 23
-    var phuongThuc = "Visa •••• 2608"
+/// Thẻ trả tiền DÙNG CHUNG cho máy chủ (Contabo), tên miền (Cloudflare) và Apple — sửa một chỗ đổi cả ba
+/// (chủ quán 23/12/2026). Lần đầu đọc từ khoá cũ "contaboThanhToan" (trước đây thẻ nằm trong lịch Contabo).
+struct TheThanhToan: Codable, Equatable {
+    var ten = "Visa •••• 2608"
     var hanTheThang = 2
     var hanTheNam = 2030
 
-    private static let key = "contaboThanhToan"
-    static func lay() -> ContaboThanhToan {
-        guard let d = UserDefaults.standard.data(forKey: key),
-              let v = try? JSONDecoder().decode(ContaboThanhToan.self, from: d) else { return ContaboThanhToan() }
-        return v
+    private static let key = "theThanhToan"
+    static func lay() -> TheThanhToan {
+        if let d = UserDefaults.standard.data(forKey: key),
+           let v = try? JSONDecoder().decode(TheThanhToan.self, from: d) { return v }
+        struct Cu: Codable { var phuongThuc: String; var hanTheThang: Int; var hanTheNam: Int }
+        if let d = UserDefaults.standard.data(forKey: "contaboThanhToan"),
+           let c = try? JSONDecoder().decode(Cu.self, from: d) {
+            return TheThanhToan(ten: c.phuongThuc, hanTheThang: c.hanTheThang, hanTheNam: c.hanTheNam)
+        }
+        return TheThanhToan()
     }
     func luu() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
 
@@ -67,15 +71,42 @@ struct ContaboThanhToan: Codable, Equatable {
         guard let h = ngayHetHanThe else { return nil }
         return Calendar.current.dateComponents([.day], from: Date(), to: h).day
     }
-    var lanTruKeTiep: Date {
-        let cal = Calendar.current
-        let hom = cal.startOfDay(for: Date())
-        var c = cal.dateComponents([.year, .month], from: hom)
-        c.day = ngayTru
-        if let d = cal.date(from: c), d >= hom { return d }
-        c.month = (c.month ?? 1) + 1
-        return cal.date(from: c) ?? hom
+    var hanChu: String { String(format: "%02d/%d", hanTheThang, hanTheNam) }
+    /// Dòng đỏ khi thẻ sắp/đã hết hạn (< 60 ngày); nil khi ổn.
+    func canhBao(trang: String) -> String? {
+        guard let n = soNgayConThe, n < 60 else { return nil }
+        return n < 0 ? "Thẻ đã HẾT HẠN — phải đổi thẻ trên trang \(trang)."
+                     : "Thẻ còn \(n) ngày là hết hạn — nhờ người kỹ thuật đổi thẻ trên trang \(trang)."
     }
+}
+
+/// Lịch trừ tiền máy chủ — nhập tay (Contabo không có API hoá đơn). Mặc định theo trang Billing 23/12/2026 (9,70 USD).
+struct ContaboThanhToan: Codable, Equatable {
+    var gia = "254.000đ"
+    var ngayTru = 23
+
+    private static let key = "contaboLichTru"
+    static func lay() -> ContaboThanhToan {
+        guard let d = UserDefaults.standard.data(forKey: key),
+              let v = try? JSONDecoder().decode(ContaboThanhToan.self, from: d) else { return ContaboThanhToan() }
+        return v
+    }
+    func luu() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
+}
+
+/// Lịch trừ tiền tên miền — nhập tay. Mặc định: Cloudflare gia hạn 31/08 (hoá đơn .com 10,46 USD ≈ 281.000đ).
+struct TenMienThanhToan: Codable, Equatable {
+    var gia = "281.000đ"
+    var ngayTru = 31
+    var thangTru = 8
+
+    private static let key = "tenMienLichTru"
+    static func lay() -> TenMienThanhToan {
+        guard let d = UserDefaults.standard.data(forKey: key),
+              let v = try? JSONDecoder().decode(TenMienThanhToan.self, from: d) else { return TenMienThanhToan() }
+        return v
+    }
+    func luu() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
 }
 
 struct ContaboTrangThai: Equatable {
@@ -285,8 +316,6 @@ struct MayChuTrangThaiCard: View {
 /// Mua qua Cloudflare, tự gia hạn ~1 tháng trước hạn (trang Cloudflare ghi Renews 31/08/2027), trừ thẻ Visa ••2608.
 enum TenMien {
     static let ten = "denncoffee.com"
-    static let gia = "khoảng 281.000đ"   // 10,46 USD (hoá đơn 30/09/2026); chỉ hiện tiền Việt (chủ quán 23/12/2026)
-    static let the = "Visa •••• 2608"
     /// Các tên phải trỏ về máy chủ (A, proxied). `dr` là tunnel dự phòng — cloudflared tự quản, không đụng.
     static let banGhiMayChu = ["api", "appdathang", "open"].map { "\($0).denncoffee.com" }
     private static let rdap = URL(string: "https://rdap.verisign.com/com/v1/domain/denncoffee.com")!
@@ -647,6 +676,9 @@ struct TenMienView: View {
     @StateObject private var kt = TenMienKiemTra()
     @State private var nhapToken = false
     @State private var coToken = CloudflareToken.lay() != nil
+    @State private var lich = TenMienThanhToan.lay()
+    @State private var the = TheThanhToan.lay()
+    @State private var suaThanhToan = false
     private static let trangCloudflare = URL(string: "https://dash.cloudflare.com/")!
     private static let trangThanhToan = URL(string: "https://dash.cloudflare.com/?to=/:account/billing/invoices")!
 
@@ -657,8 +689,11 @@ struct TenMienView: View {
             }
 
             Section("Tiền tên miền") {
-                Text("281.000đ mỗi năm, tự trừ thẻ •••• 2608 cuối tháng 8.")
+                Text("\(lich.gia) mỗi năm, tự trừ thẻ \(the.ten) ngày \(lich.ngayTru)/\(lich.thangTru).")
                     .font(.subheadline)
+                if let c = the.canhBao(trang: "Cloudflare") {
+                    Text(c).font(.subheadline.weight(.semibold)).foregroundColor(.red)
+                }
                 // Trang hoá đơn Cloudflare (chủ quán 23/12/2026). Dạng ?to=/:account/… để không ghi mã tài khoản vào repo công khai.
                 Button {
                     openURL(Self.trangThanhToan)
@@ -674,6 +709,7 @@ struct TenMienView: View {
                     dongKyThuat("Cloudflare báo", kt.dnsChu)
                     if let ip = kt.ip { dongKyThuat("Trỏ tới", ip) }
                     if !kt.hetHanChu.isEmpty { dongKyThuat("Tên miền hết hạn", kt.hetHanChu) }
+                    dongKyThuat("Thẻ hết hạn", the.hanChu)
                     Button {
                         openURL(Self.trangCloudflare)
                     } label: {
@@ -686,6 +722,7 @@ struct TenMienView: View {
                             Task { await kt.tai() }
                         }
                     }
+                    Button("Sửa lịch trừ tiền / thẻ") { suaThanhToan = true }
                     // Quy tắc sửa chi tiết: đầu file scripts/canh-vps-contabo.ps1 (repo chính).
                     Text("Laptop quầy và máy dev tự kiểm tra và sửa tên miền (5 phút/lần). " +
                          "Token Cloudflare cần quyền Zone Read + DNS Edit cho denncoffee.com.")
@@ -702,6 +739,9 @@ struct TenMienView: View {
                 CloudflareToken.luu(tk); coToken = true
                 Task { await kt.tai() }
             }
+        }
+        .sheet(isPresented: $suaThanhToan) {
+            LichTruTienForm(laMayChu: false) { lich = TenMienThanhToan.lay(); the = TheThanhToan.lay() }
         }
     }
 }
@@ -752,7 +792,7 @@ struct NhacTienTheDong: View {
             Image(systemName: "creditcard.fill").foregroundColor(.orange)
             VStack(alignment: .leading, spacing: 4) {
                 // Giữ mọi thứ đơn giản nhất (chủ quán 23/12/2026): 1 câu việc cần làm + 1 câu lý do.
-                Text("Giữ ít nhất 3 triệu trong thẻ Visa •••• 2608").font(.headline)
+                Text("Giữ ít nhất 3 triệu trong thẻ \(TheThanhToan.lay().ten)").font(.headline)
                 Text("Máy chủ, tên miền, Apple tự trừ tiền ở thẻ này.")
                     .font(.subheadline).foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -765,7 +805,7 @@ struct NhacTienTheDong: View {
 /// Dòng tóm tắt trong Trợ lý ảo.
 struct MayChuContaboRow: View {
     @StateObject private var kt = MayChuKiemTra()
-    @State private var tt = ContaboThanhToan.lay()
+    @State private var tt = TheThanhToan.lay()
 
     var body: some View {
         NavigationLink { MayChuContaboView() } label: {
@@ -781,7 +821,7 @@ struct MayChuContaboRow: View {
             }
         }
         .task {
-            tt = ContaboThanhToan.lay()
+            tt = TheThanhToan.lay()
             await kt.tai()
         }
     }
@@ -789,7 +829,7 @@ struct MayChuContaboRow: View {
     private var theSapHet: Bool { (tt.soNgayConThe ?? 999) < 60 }
     private var dongPhu: String {
         if kt.backendSong == false { return kt.tieuDe + " — bấm để bật lại" }
-        if theSapHet { return "Thẻ trả tiền máy chủ sắp hết hạn" }
+        if theSapHet { return "Thẻ trả tiền sắp hết hạn" }
         return kt.tieuDe
     }
 }
@@ -799,6 +839,7 @@ struct MayChuContaboView: View {
     @StateObject private var kt = MayChuKiemTra()
     @State private var info = ContaboApiInfo.lay()
     @State private var tt = ContaboThanhToan.lay()
+    @State private var the = TheThanhToan.lay()
     @State private var suaApi = false
     @State private var suaThanhToan = false
 
@@ -813,12 +854,10 @@ struct MayChuContaboView: View {
             }
 
             Section("Tiền thuê máy chủ") {
-                Text("254.000đ mỗi tháng, tự trừ thẻ •••• 2608 ngày \(tt.ngayTru).")
+                Text("\(tt.gia) mỗi tháng, tự trừ thẻ \(the.ten) ngày \(tt.ngayTru).")
                     .font(.subheadline)
-                if let n = tt.soNgayConThe, n < 60 {
-                    Text(n < 0 ? "Thẻ đã HẾT HẠN — phải đổi thẻ trên trang Contabo, không máy chủ sẽ bị tắt."
-                               : "Thẻ còn \(n) ngày là hết hạn — nhờ người kỹ thuật đổi thẻ trên trang Contabo.")
-                        .font(.subheadline.weight(.semibold)).foregroundColor(.red)
+                if let c = the.canhBao(trang: "Contabo") {
+                    Text(c).font(.subheadline.weight(.semibold)).foregroundColor(.red)
                 }
                 // Cùng chỗ với nút thanh toán Cloudflare ở màn Tên miền (chủ quán 23/12/2026: "bên có bên ko").
                 Button {
@@ -835,7 +874,7 @@ struct MayChuContaboView: View {
                         if let ip = t.ip { dong("Địa chỉ", ip) }
                         if let g = t.tenGoi { dong("Gói", g) }
                     }
-                    dong("Thẻ hết hạn", String(format: "%02d/%d", tt.hanTheThang, tt.hanTheNam))
+                    dong("Thẻ hết hạn", the.hanChu)
                     Button {
                         openURL(Self.trangContabo)
                     } label: {
@@ -865,7 +904,7 @@ struct MayChuContaboView: View {
             }
         }
         .sheet(isPresented: $suaThanhToan) {
-            ContaboThanhToanForm(tt: tt) { moi in moi.luu(); tt = moi }
+            LichTruTienForm(laMayChu: true) { tt = ContaboThanhToan.lay(); the = TheThanhToan.lay() }
         }
     }
 
@@ -917,25 +956,50 @@ private struct ContaboApiForm: View {
     }
 }
 
-private struct ContaboThanhToanForm: View {
+/// Sửa lịch trừ tiền (máy chủ hoặc tên miền) + thẻ dùng chung — cùng một form cho hai màn.
+private struct LichTruTienForm: View {
     @Environment(\.dismiss) private var dismiss
-    @State var tt: ContaboThanhToan
-    let luu: (ContaboThanhToan) -> Void
+    let laMayChu: Bool
+    let xong: () -> Void
+    @State private var mc = ContaboThanhToan.lay()
+    @State private var tm = TenMienThanhToan.lay()
+    @State private var the = TheThanhToan.lay()
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Giá mỗi tháng", text: $tt.giaThang)
-                Stepper("Trừ tiền ngày \(tt.ngayTru)", value: $tt.ngayTru, in: 1...28)
-                TextField("Phương thức (VD Visa •••• 2608)", text: $tt.phuongThuc)
-                Stepper("Thẻ hết hạn tháng \(tt.hanTheThang)", value: $tt.hanTheThang, in: 1...12)
-                Stepper("Năm \(String(tt.hanTheNam))", value: $tt.hanTheNam, in: 2025...2045)
+                if laMayChu {
+                    Section("Tiền máy chủ") {
+                        TextField("Giá mỗi tháng (VD 254.000đ)", text: $mc.gia)
+                        Stepper("Trừ tiền ngày \(mc.ngayTru) hằng tháng", value: $mc.ngayTru, in: 1...28)
+                    }
+                } else {
+                    Section("Tiền tên miền") {
+                        TextField("Giá mỗi năm (VD 281.000đ)", text: $tm.gia)
+                        Stepper("Trừ tiền ngày \(tm.ngayTru)", value: $tm.ngayTru, in: 1...31)
+                        Stepper("Tháng \(tm.thangTru) hằng năm", value: $tm.thangTru, in: 1...12)
+                    }
+                }
+                Section {
+                    TextField("Thẻ (VD Visa •••• 2608)", text: $the.ten)
+                    Stepper("Thẻ hết hạn tháng \(the.hanTheThang)", value: $the.hanTheThang, in: 1...12)
+                    Stepper("Năm \(String(the.hanTheNam))", value: $the.hanTheNam, in: 2025...2045)
+                } header: {
+                    Text("Thẻ trả tiền")
+                } footer: {
+                    Text("Dùng chung cho máy chủ, tên miền và Apple — sửa ở đây là đổi cả ba chỗ.")
+                }
             }
             .navigationTitle("Lịch trừ tiền")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Huỷ") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Lưu") { luu(tt); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lưu") {
+                        if laMayChu { mc.luu() } else { tm.luu() }
+                        the.luu(); xong(); dismiss()
+                    }
+                }
             }
         }
     }

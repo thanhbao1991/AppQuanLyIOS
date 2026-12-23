@@ -22,7 +22,6 @@ struct LoginView: View {
     @StateObject private var mayChu = MayChuKiemTra()
     @State private var moTenMien = false
     @StateObject private var tenMien = TenMienKiemTra()
-    private let ttMayChu = ContaboThanhToan.lay()
 
     /// Dòng chi phí trên thẻ máy chủ / tên miền (chủ quán 23/12/2026: "cho chi phí lên các card").
     private func dongChiPhi(_ s: String) -> some View {
@@ -107,7 +106,7 @@ struct LoginView: View {
                     VStack(spacing: 16) {
                         VStack(alignment: .trailing, spacing: 8) {
                             MayChuTrangThaiCard(kt: mayChu) { moMayChu = true }
-                            dongChiPhi("254.000đ mỗi tháng")
+                            dongChiPhi("\(ContaboThanhToan.lay().gia) mỗi tháng")
                             Button("Chi tiết") { moMayChu = true }
                                 .font(.footnote)
                         }
@@ -115,7 +114,7 @@ struct LoginView: View {
 
                         VStack(alignment: .trailing, spacing: 8) {
                             TenMienTrangThaiCard(kt: tenMien) { moTenMien = true }
-                            dongChiPhi("281.000đ mỗi năm")
+                            dongChiPhi("\(TenMienThanhToan.lay().gia) mỗi năm")
                             Button("Chi tiết") { moTenMien = true }
                                 .font(.footnote)
                         }
