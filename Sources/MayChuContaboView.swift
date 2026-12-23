@@ -274,39 +274,81 @@ struct MayChuTrangThaiCard: View {
     }
 }
 
-/// Tên miền denncoffee.com (chủ quán 23/12/2026: hiện ra ngoài như máy chủ, chữ đơn giản cho vợ đọc).
-/// Mua qua Cloudflare, tự gia hạn mỗi năm ngày 30/09, trừ thẻ Visa ••2608 (~10,46 USD). Không có API gọi từ app
-/// (Cloudflare API bị chặn) → số cố định theo trang Cloudflare 23/12/2026; đổi thẻ/đổi nơi mua thì sửa ở đây.
+/// Tên miền denncoffee.com (chủ quán 23/12/2026: hiện ra ngoài như máy chủ, chữ đơn giản cho vợ đọc; "tên miền ko có
+/// kiểm tra à" → hỏi ngày hết hạn THẬT ở RDAP công khai của Verisign (cơ quan quản lý .com, không cần khoá, không qua
+/// backend/Cloudflare). Mua qua Cloudflare, tự gia hạn mỗi năm khoảng 30/09, trừ thẻ Visa ••2608.
 enum TenMien {
     static let ten = "denncoffee.com"
-    static let ngay = 30, thang = 9
     static let gia = "khoảng 10,5 USD (≈ 281.000đ)"
     static let the = "Visa •••• 2608"
+    private static let rdap = URL(string: "https://rdap.verisign.com/com/v1/domain/denncoffee.com")!
 
-    /// Lần gia hạn tới (30/09 năm nay, qua rồi thì năm sau).
-    static var lanToi: Date {
-        let cal = Calendar.current
-        let hom = cal.startOfDay(for: Date())
-        var c = DateComponents(); c.year = cal.component(.year, from: hom); c.month = thang; c.day = ngay
-        if let d = cal.date(from: c), d >= hom { return d }
-        c.year = (c.year ?? 2027) + 1
-        return cal.date(from: c) ?? hom
+    /// Ngày hết hạn theo cơ quan quản lý .com; nil nếu không hỏi được.
+    static func ngayHetHan() async -> Date? {
+        var r = URLRequest(url: rdap)
+        r.timeoutInterval = 15
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let kq = try? await URLSession.shared.data(for: r),
+              (kq.1 as? HTTPURLResponse)?.statusCode == 200,
+              let j = try? JSONSerialization.jsonObject(with: kq.0) as? [String: Any],
+              let events = j["events"] as? [[String: Any]],
+              let s = events.first(where: { ($0["eventAction"] as? String) == "expiration" })?["eventDate"] as? String
+        else { return nil }
+        return ISO8601DateFormatter().date(from: s)
     }
-    static var lanToiChu: String { let f = DateFormatter(); f.dateFormat = "dd/MM/yyyy"; return f.string(from: lanToi) }
 }
 
-/// Một dòng tên miền: chấm xanh + câu ngắn.
+@MainActor
+final class TenMienKiemTra: ObservableObject {
+    @Published var daKiemTra = false
+    @Published var hetHan: Date?
+
+    func tai() async {
+        hetHan = await TenMien.ngayHetHan()
+        daKiemTra = true
+    }
+
+    var soNgayCon: Int? {
+        guard let h = hetHan else { return nil }
+        return Calendar.current.dateComponents([.day], from: Date(), to: h).day
+    }
+    var hetHanChu: String {
+        guard let h = hetHan else { return "" }
+        let f = DateFormatter(); f.dateFormat = "dd/MM/yyyy"; f.timeZone = TimeZone(secondsFromGMT: 7 * 3600)
+        return f.string(from: h)
+    }
+    /// Cloudflare tự gia hạn trước hạn vài tuần; còn < 30 ngày mà chưa gia hạn = có thể thẻ bị từ chối.
+    var mau: Color {
+        guard daKiemTra else { return .orange }
+        guard let n = soNgayCon else { return .gray }
+        return n < 0 ? .red : (n < 30 ? .orange : .green)
+    }
+    var dongPhu: String {
+        guard daKiemTra else { return "Đang kiểm tra…" }
+        guard let n = soNgayCon else { return "Chưa kiểm tra được (mạng yếu?). Tự gia hạn mỗi năm khoảng 30/09." }
+        if n < 0 { return "ĐÃ HẾT HẠN từ \(hetHanChu) — app khách sẽ không vào được. Nạp tiền vào thẻ rồi nhờ người kỹ thuật." }
+        if n < 30 { return "Còn \(n) ngày là hết hạn (\(hetHanChu)) mà chưa tự gia hạn — kiểm tra tiền trong thẻ." }
+        return "Còn hạn đến \(hetHanChu), tự gia hạn, không cần làm gì."
+    }
+}
+
+/// Một dòng tên miền: chấm màu + câu ngắn (kiểm tra thật mỗi lần mở).
 struct TenMienDong: View {
+    @StateObject private var kt = TenMienKiemTra()
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Circle().fill(Color.green).frame(width: 14, height: 14)
+            Circle().fill(kt.mau).frame(width: 14, height: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Tên miền \(TenMien.ten)").font(.headline)
-                Text("Tự gia hạn ngày \(TenMien.lanToiChu), không cần làm gì.")
-                    .font(.subheadline).foregroundColor(.secondary)
+                Text(kt.dongPhu)
+                    .font(.subheadline)
+                    .foregroundColor((kt.mau == .red || (kt.mau == .orange && kt.daKiemTra)) ? kt.mau : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
+        .task { await kt.tai() }
     }
 }
 
