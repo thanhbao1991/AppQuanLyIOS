@@ -146,9 +146,9 @@ enum ContaboAPI {
         _ = try await goi("/actions/start", post: true, token: try await token(i))
     }
 
-    /// Backend có trả lời không (.com rồi .uk).
+    /// Backend có trả lời không (.uk đã tắt 23/12/2026).
     static func backendSong() async -> Bool {
-        for u in ["https://api.denncoffee.com/health", "https://api.denncoffee.uk/health"] {
+        for u in ["https://api.denncoffee.com/health"] {
             var r = URLRequest(url: URL(string: u)!)
             r.timeoutInterval = 10
             r.cachePolicy = .reloadIgnoringLocalCacheData
