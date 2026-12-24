@@ -1024,19 +1024,19 @@ struct HoaDonDetailView: View {
     }
 
     private static let kenhChoChon: [(ma: String, ten: String)] = [
-        ("Zalo", "Zalo"), ("Messenger", "Messenger"), ("Page", "Page"), ("App", "App Đenn"), ("Khac", "Khác"),
+        ("Zalo", "Zalo"), ("GoiDien", "Gọi điện"), ("Messenger", "Messenger"), ("Page", "Page"), ("App", "App Đenn"), ("Khac", "Khác"),
     ]
 
     @ViewBuilder
     private static func iconNguon(_ nguon: String?) -> some View {
         let anhTheoNguon = ["Zalo": "IconZalo", "Messenger": "IconMessenger", "Page": "IconPage",
-                            "App": "LogoDenn", "Store": "IconStore"]
+                            "App": "IconApp", "Store": "IconStore"]
         if let anh = nguon.flatMap({ anhTheoNguon[$0] }) {
             Image(anh).resizable().scaledToFit()
                 .frame(width: 28, height: 28)
                 .clipShape(RoundedRectangle(cornerRadius: 7))
         } else {
-            Image(systemName: "person.circle.fill")
+            Image(systemName: nguon == "GoiDien" ? "phone.circle.fill" : "person.circle.fill")
                 .font(.title2)
                 .foregroundColor(.brandPrimary)
         }
