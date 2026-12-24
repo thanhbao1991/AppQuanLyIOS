@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "Bắt đơn Page" (19/12/2026) — danh sách khách vừa nhắn Page Facebook Đenn Coffee (giống "Bắt đơn App": khách đã
-/// lưu, "Đã bắt đơn" + tổng tiền). Bấm 1 khách: mở NGAY đoạn chat, AI đọc đơn ngầm (chủ quán 19/12 chọn A — nhân viên
+/// lưu, "Đã đặt đơn" (24/12 chủ quán đổi từ "Đã bắt đơn": chỉ báo khách đã có đơn, KHÔNG phải AI bắt) + tổng tiền). Bấm 1 khách: mở NGAY đoạn chat, AI đọc đơn ngầm (chủ quán 19/12 chọn A — nhân viên
 /// đọc chat trong lúc chờ thay vì nhìn vòng xoay); đọc xong TỰ mở form tạo đơn (20/12 chủ quán: "quá nhiều lần bấm"). Khỏi chụp màn hình Messenger / gõ tay
 /// (19/12 khách gọi "sữa chua thốt nốt" bị nhập 2 lần thành "sữa tươi").
 /// Chỉ XEM: Meta chưa duyệt quyền gửi tin, nhân viên vẫn trả lời khách bằng Meta Business Suite.
@@ -67,7 +67,7 @@ struct PageOrderPickerSheet: View {
             HStack {
                 Text(ht.tenKhach).font(.subheadline.bold()).lineLimit(1)
                 if ht.daBatDon == true {
-                    Text("Đã bắt đơn")
+                    Text("Đã đặt đơn")
                         .font(.caption2.bold())
                         .foregroundColor(.white)
                         .padding(.horizontal, 6).padding(.vertical, 2)
