@@ -1175,6 +1175,8 @@ struct KhachHangDto: Codable, Identifiable {
     /// backend cũ không trả. `var` có mặc định để 3 chỗ dựng payload bằng memberwise init không phải sửa (Decodable
     /// vẫn đọc `var` có giá trị mặc định).
     var nguonKhach: String? = nil
+    /// Kênh khách nhóm Quầy hay đặt (Zalo/GoiDien/Messenger/Page/App) — backend tính, nil = chưa biết (24/12/2026).
+    var kenhDat: String? = nil
 
     /// Khớp KhachHangTenHelper.TenHoaDon (Backend): ưu tiên tên hệ thống nếu KHÔNG phải là SĐT, rồi
     /// mới đến tên khách tự đặt trong app (TenHienThi) — khách đăng ký qua app mặc định Ten = SĐT.

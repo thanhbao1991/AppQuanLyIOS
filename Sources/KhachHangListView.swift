@@ -167,7 +167,7 @@ private struct KhachHangRowView: View {
                             Text(item.tenHienThiUuTien)
                                 .font(.subheadline).fontWeight(.semibold)
                                 .foregroundColor(.primary)
-                            NhanNguonKhach(nguon: item.nguonKhach)
+                            NhanNguonKhach(nguon: item.nguonKhach, kenh: item.kenhDat)
                         }
                         if !item.phones.isEmpty {
                             Text(item.phones.map(\.soDienThoai).joined(separator: ", "))
@@ -220,10 +220,16 @@ private struct KhachHangRowView: View {
 /// Quầy = nhân viên thêm, App = khách tự đăng ký app, Shipper = tài xế store. Khách trước 17/11 là nguồn suy từ dữ liệu.
 private struct NhanNguonKhach: View {
     let nguon: String?
+    /// Zalo/Messenger/Page/Gọi điện là nhóm con của Quầy (chủ quán 24/12/2026) → "Quầy · Zalo".
+    var kenh: String? = nil
+
+    private static let tenKenh = ["Zalo": "Zalo", "GoiDien": "Gọi điện", "Messenger": "Messenger", "Page": "Page", "App": "App Đenn"]
 
     var body: some View {
         if let k = Self.kieu(nguon) {
-            Text(k.chu)
+            let ten = nguon == "Quay" ? kenh.flatMap { Self.tenKenh[$0] } : nil
+            Text(ten.map { "\(k.chu) · \($0)" } ?? k.chu)
+                .lineLimit(1).fixedSize()
                 .font(.caption2).fontWeight(.semibold)
                 .foregroundColor(k.mau)
                 .padding(.horizontal, 6).padding(.vertical, 1)
