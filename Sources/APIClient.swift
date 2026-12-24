@@ -449,6 +449,13 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    /// Kênh khách hay liên hệ (Zalo/Messenger/Page/App/Khac) — nil = bỏ chọn, máy tự suy (24/12/2026).
+    func setKenhLienHeKhach(id: String, kenh: String?) async -> ActionResult {
+        struct Body: Encodable { let kenh: String? }
+        let req = makeRequest("/api/KhachHang/\(id)/kenh-lien-he", method: "PATCH", body: jsonBody(Body(kenh: kenh)))
+        return await executeAction(req)
+    }
+
     func setSanPhamNoiBat(id: String, value: Bool) async -> ActionResult {
         let req = makeRequest("/api/SanPham/\(id)/noi-bat?value=\(value)", method: "PATCH")
         return await executeAction(req)

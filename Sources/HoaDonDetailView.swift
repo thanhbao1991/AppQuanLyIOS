@@ -219,9 +219,7 @@ struct HoaDonDetailView: View {
 
                 DetailCard {
                     HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "person.circle.fill")
-                            .font(.title2)
-                            .foregroundColor(.brandPrimary)
+                        nguonDonIcon(d)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : (d.tenBan.map { "Bàn \($0)" } ?? "Khách lẻ"))
                                 .font(.title3.bold())
@@ -998,6 +996,57 @@ struct HoaDonDetailView: View {
             }
         } else {
             errorText = result.message ?? "Thao tác thất bại."
+        }
+    }
+
+    /// Icon nguồn đơn thay icon người ở thẻ khách (24/12/2026 chủ quán: Zalo/Messenger/Page/App/Khác, dùng icon có sẵn).
+    /// Backend tính `nguonDon` cho đúng đơn này; bấm icon để chọn kênh của khách (lưu vào khách, các đơn sau theo).
+    /// Đơn app/store máy biết chắc → không cho chọn.
+    @ViewBuilder
+    private func nguonDonIcon(_ d: HoaDonDetailDto) -> some View {
+        let icon = Self.iconNguon(d.nguonDon)
+        if let kh = d.khachHangId, !kh.isEmpty, d.nguonDon != "Store", d.phanLoai != "AppDatHang" {
+            Menu {
+                ForEach(Self.kenhChoChon, id: \.ma) { k in
+                    Button { Task { await chonKenh(kh, k.ma) } } label: {
+                        if d.kenhLienHe == k.ma { Label(k.ten, systemImage: "checkmark") } else { Text(k.ten) }
+                    }
+                }
+                if d.kenhLienHe != nil {
+                    Divider()
+                    Button("Để máy tự nhận") { Task { await chonKenh(kh, nil) } }
+                }
+            } label: { icon }
+        } else {
+            icon
+        }
+    }
+
+    private static let kenhChoChon: [(ma: String, ten: String)] = [
+        ("Zalo", "Zalo"), ("Messenger", "Messenger"), ("Page", "Page"), ("App", "App Đenn"), ("Khac", "Khác"),
+    ]
+
+    @ViewBuilder
+    private static func iconNguon(_ nguon: String?) -> some View {
+        let anhTheoNguon = ["Zalo": "IconZalo", "Messenger": "IconMessenger", "Page": "IconPage",
+                            "App": "LogoDenn", "Store": "IconStore"]
+        if let anh = nguon.flatMap({ anhTheoNguon[$0] }) {
+            Image(anh).resizable().scaledToFit()
+                .frame(width: 28, height: 28)
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+        } else {
+            Image(systemName: "person.circle.fill")
+                .font(.title2)
+                .foregroundColor(.brandPrimary)
+        }
+    }
+
+    private func chonKenh(_ khachHangId: String, _ kenh: String?) async {
+        let r = await APIClient.shared.setKenhLienHeKhach(id: khachHangId, kenh: kenh)
+        if r.success {
+            if let moi = await APIClient.shared.getHoaDonDetail(hoaDonId) { detail = moi }
+        } else {
+            errorText = r.message ?? "Không lưu được kênh khách."
         }
     }
 

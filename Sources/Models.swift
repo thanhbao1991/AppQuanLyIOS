@@ -214,6 +214,9 @@ struct HoaDonDetailDto: Decodable {
     var ghiChuNote: String? = nil
     var khachThatTen: String? = nil
     var khachThatSdt: String? = nil
+    /// Nguồn đơn do backend tính (Zalo/Messenger/Page/App/Khac/Store) + kênh nhân viên đã chọn cho khách (24/12/2026).
+    var nguonDon: String? = nil
+    var kenhLienHe: String? = nil
 
     var toaDoGhim: CLLocationCoordinate2D? {
         guard let diaChiLat, let diaChiLong else { return nil }
