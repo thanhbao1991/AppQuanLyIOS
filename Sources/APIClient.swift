@@ -491,6 +491,15 @@ actor APIClient {
         return (env.data, env.isSuccess ? nil : (env.message ?? "Đọc ảnh thất bại."))
     }
 
+    /// Cổng thô cho mini app Sổ sức khoẻ (Sources/SucKhoe — giao thức SKCong): mini app tự mã hoá/giải mã JSON, ở đây chỉ
+    /// lo token + tự làm mới + gửi lại khi 401 như mọi request khác. Tách mini app thành app riêng thì thay đúng cổng này.
+    func goiTho(_ path: String, method: String = "GET", body: Data? = nil, contentType: String? = nil) async -> (Data?, Int?) {
+        var req = makeRequest(path, method: method, body: body)
+        if let contentType { req.setValue(contentType, forHTTPHeaderField: "Content-Type") }
+        let (data, http) = await send(req)
+        return (data, http?.statusCode)
+    }
+
     /// Khớp nguyên liệu cho dòng hàng đã có chữ sẵn (đơn Shopee) — cùng thuật toán parseReceipt, không qua AI.
     func matchReceiptLines(_ lines: [ReceiptMatchLineRequest]) async -> (result: ReceiptParseResultDto?, message: String?) {
         let req = makeRequest("/api/ChiTieuHangNgay/match-lines", method: "POST", body: jsonBody(ReceiptMatchRequest(lines: lines)))

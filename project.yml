@@ -42,9 +42,10 @@ targets:
         NSLocationWhenInUseUsageDescription: Bản đồ khách hàng — đứng tại nhà khách để gán số nhà và xác nhận tên khúc đường đang đứng; đặt vị trí nhà để tự bật công tắc.
         NSLocationAlwaysAndWhenInUseUsageDescription: Tự bật công tắc (Nút 2 Phòng Khách) khi bạn còn cách nhà 100m, kể cả lúc đã tắt app.
         NSContactsUsageDescription: Đồng bộ tên khách hàng vào Danh bạ để hiện tên khi khách gọi đến.
-        NSCameraUsageDescription: Chụp ảnh hoá đơn mua hàng để đọc tự động vào Chi tiêu, và chụp ảnh món cho menu.
+        NSCameraUsageDescription: Chụp ảnh hoá đơn mua hàng để đọc tự động vào Chi tiêu, chụp ảnh món cho menu, và chụp phiếu khám/xét nghiệm vào Sổ sức khoẻ.
         NSMicrophoneUsageDescription: Bộ đàm quầy — giữ nút hoặc nghe cuộc gọi để nói chuyện với máy quầy.
-        NSPhotoLibraryUsageDescription: Chọn ảnh từ album Yêu thích để cập nhật ảnh món trong menu, và lấy ảnh chụp màn hình tin nhắn mới nhất để bắt đơn.
+        NSPhotoLibraryUsageDescription: Chọn ảnh từ album Yêu thích để cập nhật ảnh món trong menu, lấy ảnh chụp màn hình tin nhắn mới nhất để bắt đơn, và chọn ảnh phiếu khám/xét nghiệm cho Sổ sức khoẻ.
+        NSFaceIDUsageDescription: Mở khoá Sổ sức khoẻ gia đình bằng Face ID.
         NSPhotoLibraryAddUsageDescription: Lưu Video Thoại vừa tạo vào Ảnh để đăng TikTok.
         # Gemini máy dev (07/12/2026): nối thẳng máy dev qua wifi quán bằng http://192.168.x.x — GeminiMayDevView.swift.
         NSLocalNetworkUsageDescription: Nối tới máy tính trong quán qua wifi để dùng Gemini máy dev.

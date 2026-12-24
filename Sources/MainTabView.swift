@@ -335,6 +335,7 @@ private struct MoreMenuView: View {
     @State private var showSwitchConfirm = false
     @State private var isSwitchingAccount = false
     @State private var switchError: String?
+    @State private var moSoSucKhoe = false
 
     // Chạm tên tài khoản ở Menu là đổi qua tài khoản còn lại (admin ↔ ty), khỏi đăng xuất rồi gõ
     // lại. Mật khẩu lấy từ Keychain (MatKhauDaLuu) — tài khoản đó phải đăng nhập tay trên máy này
@@ -360,6 +361,19 @@ private struct MoreMenuView: View {
                         TroLyView()
                     } label: {
                         MenuLabel("Trợ lý ảo", "sparkles")
+                    }
+                }
+
+                // Sổ sức khoẻ gia đình (25/12/2026) — mini app riêng của chủ quán (thư mục Sources/SucKhoe), mở toàn màn
+                // hình với giao diện riêng. Chỉ hiện với tài khoản admin: dữ liệu y tế của gia đình, máy chủ cũng chỉ cho
+                // vai trò Admin (policy AdminOnly) — nhân viên dùng "ty" không thấy lối vào.
+                if Prefs.lastTaiKhoan.lowercased() == "admin" {
+                    Section {
+                        Button {
+                            moSoSucKhoe = true
+                        } label: {
+                            SKLoiVaoMenu()
+                        }
                     }
                 }
 
@@ -536,6 +550,9 @@ private struct MoreMenuView: View {
             .background(Color.appNen)
             .navigationBarHidden(true)
             .tint(.brandPrimary)
+            .fullScreenCover(isPresented: $moSoSucKhoe) {
+                SKMiniApp()
+            }
             .popupHost { host in
                 host
                     .alert("Đồng bộ danh bạ", isPresented: Binding(get: { syncResultMessage != nil }, set: { if !$0 { syncResultMessage = nil } })) {
