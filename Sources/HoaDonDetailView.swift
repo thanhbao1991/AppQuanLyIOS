@@ -231,7 +231,8 @@ struct HoaDonDetailView: View {
                     }
                     // SĐT + địa chỉ ra hàng riêng đủ bề ngang — trước nằm chung cột với "Chưa dùng app/Xu" bên phải nên bị chật (20/12/2026).
                     if let sdt = d.soDienThoaiText, !sdt.isEmpty { phoneRow(sdt) }
-                    if let dc = d.diaChiText, !dc.isEmpty {
+                    // Đơn store (PhanLoai "App"): địa chỉ này là của shipper — không hiện (chủ quán 24/12/2026).
+                    if d.phanLoai != "App", let dc = d.diaChiText, !dc.isEmpty {
                         diaChiRow(dc, khachHangId: d.khachHangId, ghimSan: d.toaDoGhim)
                     }
                     if d.khachThatSdt?.isEmpty == false {
