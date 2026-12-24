@@ -366,6 +366,8 @@ struct FbHoiThoaiDto: Decodable, Identifiable, Hashable {
     /// Khách đã có đơn trong lượt nhắn gần nhất.
     let daBatDon: Bool?
     let tongTienDon: Double?
+    /// Đơn lên qua AI đọc chat (24/12/2026) — badge "AI bắt đơn"; false/nil = nhập tay ("Đã bắt đơn").
+    let aiBatDon: Bool?
     /// AI đã đọc sẵn đơn của lượt nhắn này — bấm vào là ra đơn ngay.
     let daDocSan: Bool?
 }
