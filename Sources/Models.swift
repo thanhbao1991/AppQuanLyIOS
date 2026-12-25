@@ -1215,6 +1215,15 @@ struct GraylistKhachDto: Decodable, Identifiable {
     var ngayVaoNgan: String { ngayVao.prefix(10).split(separator: "-").reversed().joined(separator: "/") }
 }
 
+/// Khớp GraylistDeXuatDto (Backend) — khách máy đề xuất cho Graylist; lyDo là số liệu máy chủ soạn sẵn, mỗi ý một dòng.
+struct GraylistDeXuatDto: Decodable, Identifiable {
+    var id: String { khachHangId }
+    let khachHangId: String
+    let ten: String
+    let soDienThoai: String
+    let lyDo: [String]
+}
+
 struct KhachHangCreateRequest: Encodable {
     let ten: String
     let duocNhanVoucher: Bool

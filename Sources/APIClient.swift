@@ -1787,6 +1787,18 @@ actor APIClient {
         await executeAction(makeRequest("/api/graylist/\(khachHangId)", method: "DELETE"))
     }
 
+    /// Khách máy đề xuất, chờ chủ quán duyệt (việc gom "Duyệt Graylist" trong Cần xử lý). nil = tải lỗi.
+    func getGraylistDeXuatOrNil() async -> [GraylistDeXuatDto]? {
+        let (data, _) = await send(makeRequest("/api/graylist/de-xuat"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[GraylistDeXuatDto]>.self, from: data), env.isSuccess else { return nil }
+        return env.data ?? []
+    }
+
+    /// Không đưa vào; 90 ngày sau máy mới được đề xuất lại khách này.
+    func boQuaGraylist(khachHangId: String) async -> ActionResult {
+        await executeAction(makeRequest("/api/graylist/\(khachHangId)/bo-qua", method: "POST"))
+    }
+
     /// Toàn bộ khách hàng (không lọc) — dùng cho tính năng đồng bộ Danh bạ, take cao để chắc chắn
     /// lấy hết (GetAllAsync bên backend không có cap cứng, chỉ giới hạn khi truyền take).
     /// nil = tải LỖI, khác với [] = thật sự trống — màn danh sách dùng bản này để không hiện "trống" khi chỉ rớt mạng.

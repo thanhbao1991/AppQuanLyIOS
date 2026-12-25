@@ -85,6 +85,67 @@ struct GraylistView: View {
     }
 }
 
+/// Khách máy đề xuất cho Graylist — mở từ việc "Duyệt Graylist" trong Trợ lý ảo > Cần xử lý. Máy chỉ nêu tài khoản từng đăng nhập
+/// chung điện thoại với tài khoản khác rồi mới xét hành vi; cho vào hay không là chủ quán bấm từng người.
+struct GraylistDuyetList: View {
+    var onXong: () -> Void
+    @State private var ds: [GraylistDeXuatDto]?
+    @State private var dangLuu: Set<String> = []
+    @State private var loi: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let ds {
+                if ds.isEmpty { Text("Đã duyệt hết.").font(.caption).foregroundColor(.textMuted) }
+                ForEach(ds) { khach in
+                    dong(khach)
+                    Divider()
+                }
+            } else if loi == nil {
+                ProgressView().padding(.vertical, 6)
+            }
+            if let loi { Text(loi).font(.caption).foregroundColor(.dangerColor).padding(.vertical, 6) }
+        }
+        .task {
+            ds = await APIClient.shared.getGraylistDeXuatOrNil()
+            loi = ds == nil ? "Chưa tải được, đóng lại rồi mở ra thử lại." : nil
+        }
+    }
+
+    private func dong(_ khach: GraylistDeXuatDto) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(khach.ten) · \(khach.soDienThoai)").font(.subheadline.weight(.medium))
+            ForEach(khach.lyDo, id: \.self) { y in
+                Text(y).font(.caption).foregroundColor(.textMuted)
+            }
+            HStack(spacing: 8) {
+                Button("Cho vào Graylist") {
+                    Task { await quyet(khach) { await APIClient.shared.themGraylist(khachHangId: khach.id) } }
+                }
+                .buttonStyle(.borderedProminent)
+                Button("Bỏ qua") {
+                    Task { await quyet(khach) { await APIClient.shared.boQuaGraylist(khachHangId: khach.id) } }
+                }
+                .buttonStyle(.bordered)
+            }
+            .controlSize(.small)
+            .lineLimit(1)
+            .disabled(dangLuu.contains(khach.id))
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func quyet(_ khach: GraylistDeXuatDto, _ gui: () async -> ActionResult) async {
+        dangLuu.insert(khach.id)
+        let kq = await gui()
+        dangLuu.remove(khach.id)
+        loi = kq.success ? nil : kq.message ?? "Chưa lưu được, thử lại."
+        guard kq.success else { return }
+        ds?.removeAll { $0.id == khach.id }
+        onXong()
+    }
+}
+
 /// Dòng khách dùng chung cho danh sách và ô tìm — luôn hiện SĐT vì nhiều khách trùng tên.
 private struct GraylistDongKhach: View {
     let ten: String

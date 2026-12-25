@@ -263,6 +263,10 @@ struct TroLyView: View {
                 if mo, cb.loai == "BatDonHoc", !cb.daXuLy {
                     BatDonHocDuyetList { Task { await taiCanhBao() } }
                 }
+                // Việc gom "Duyệt Graylist" (25/12/2026, chỉ admin thấy): khách máy đề xuất, chủ quán quyết từng người.
+                if mo, cb.loai == "Graylist", !cb.daXuLy {
+                    GraylistDuyetList { Task { await taiCanhBao() } }
+                }
 
                 if mo, let ct = cb.chiTiet, !ct.isEmpty {
                     ScrollView(.horizontal) {
@@ -342,12 +346,17 @@ struct TroLyView: View {
         case "Backup": return "externaldrive.fill.badge.exclamationmark"
         case "TenZalo": return "person.text.rectangle"
         case "BatDonHoc": return "brain"
+        case "Graylist": return "hand.raised.fill"
         default: return "server.rack"
         }
     }
 
     private static func mauLoai(_ loai: String) -> Color {
-        loai == "Loi" || loai == "Backup" ? .red : loai == "TenZalo" || loai == "BatDonHoc" ? .blue : .orange
+        switch loai {
+        case "Loi", "Backup": return .red
+        case "TenZalo", "BatDonHoc", "Graylist": return .blue
+        default: return .orange
+        }
     }
 
     private static func dongPhu(_ cb: CanhBaoHeThong) -> String {
@@ -358,6 +367,7 @@ struct TroLyView: View {
         case "Backup": ten = "Backup"
         case "TenZalo": ten = "Tin Zalo"
         case "BatDonHoc": ten = "Bắt đơn AI"
+        case "Graylist": ten = "Khách hàng"
         default: ten = "Máy chủ"
         }
         var parts = [ten]
