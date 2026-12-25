@@ -1119,12 +1119,13 @@ struct HoaDonDetailView: View {
 }
 
 /// Tin mẫu mời khách cài app đặt hàng — BẢN SAO chữ của TraSuaApp.Desktop/Helpers/MoiCaiAppClipboard.cs
-/// (chủ quán chốt 23/12/2026). Sửa một bên thì sửa cả hai. Ưu đãi phải khớp voucher APPFIRST (giảm 20% đơn đầu).
+/// (chủ quán chốt 25/12/2026). Sửa một bên thì sửa cả hai. Ưu đãi phải khớp voucher APPFIRST (giảm 20% đơn đầu).
 /// Chỉ copy để nhân viên dán gửi tay — không tự gửi (Zalo/Facebook cấm nhắn tự động).
 enum MoiCaiAppText {
     static let noiDung = """
-    🛵 Đơn hàng đang được giao đến bạn. Cảm ơn bạn đã ủng hộ quán.
-    Mời bạn tải App Đenn Coffee để đặt món nhanh hơn. 🎁 Tặng bạn voucher -20% và nhiều ưu đãi khác!
+    🛵 Đơn hàng đang được giao đến bạn. Cảm ơn bạn đã tin yêu quán. 🥰
+    📲 Mời bạn tải app Đenn Coffee để lựa và đặt món nhanh hơn.
+    🎁 Tặng bạn voucher -20% và nhiều ưu đãi khác khi đăng kí!
     👉 https://appdathang.denncoffee.com
     """
 }
