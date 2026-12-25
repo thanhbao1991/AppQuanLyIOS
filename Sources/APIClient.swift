@@ -1527,6 +1527,12 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    /// Vừa mời khách của đơn cài app — backend thôi nhắc mời khách này ở push "đang giao".
+    func daMoiApp(hoaDonId: String) async -> ActionResult {
+        let req = makeRequest("/api/HoaDon/\(hoaDonId)/da-moi-app", method: "PUT")
+        return await executeAction(req)
+    }
+
     func doiPhanLoaiHoaDon(hoaDonId: String) async -> ActionResult {
         let req = makeRequest("/api/HoaDon/\(hoaDonId)/doi-phan-loai", method: "PUT")
         return await executeAction(req)

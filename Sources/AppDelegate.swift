@@ -23,10 +23,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return [.banner, .list, .sound]
     }
 
-    // Bấm vào push: "mo" = màn cần mở (backend ApnsPushService). Hiện chỉ có "troLy" (cảnh báo cần xử lý).
+    // Bấm vào push: "mo" = việc cần làm (backend ApnsPushService): "troLy" mở Trợ lý ảo; "moiApp" (đơn đang giao của khách
+    // chưa có app) copy câu mời + mở Messenger.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.notification.request.content.userInfo["mo"] as? String == "troLy" else { return }
-        await MainActor.run { DeepLinkRouter.shared.moTroLy = true }
+        let info = response.notification.request.content.userInfo
+        let mo = info["mo"] as? String, hoaDonId = info["hoaDonId"] as? String
+        if mo == "troLy" {
+            await MainActor.run { DeepLinkRouter.shared.moTroLy = true }
+        } else if mo == "moiApp", let hoaDonId {
+            await MoiCaiApp.tuPush(hoaDonId: hoaDonId)
+        }
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
