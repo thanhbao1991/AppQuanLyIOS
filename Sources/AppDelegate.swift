@@ -24,14 +24,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     // Bấm vào push: "mo" = việc cần làm (backend ApnsPushService): "troLy" mở Trợ lý ảo; "moiApp" (đơn đang giao của khách
-    // chưa có app) copy câu mời + mở Messenger.
+    // chưa có app) hiện 2 nút Messenger / Zalo để mời cài app.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         let mo = info["mo"] as? String, hoaDonId = info["hoaDonId"] as? String
         if mo == "troLy" {
             await MainActor.run { DeepLinkRouter.shared.moTroLy = true }
         } else if mo == "moiApp", let hoaDonId {
-            await MoiCaiApp.tuPush(hoaDonId: hoaDonId)
+            await MoiCaiApp.hienChonKenh(hoaDonId: hoaDonId)
         }
     }
 

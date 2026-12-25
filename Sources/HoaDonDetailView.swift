@@ -1097,7 +1097,7 @@ struct HoaDonDetailView: View {
     }
 
     private func copyMoiCaiApp() {
-        MoiCaiApp.copyRoiMoMessenger(hoaDonId: hoaDonId)
+        MoiCaiApp.moi(.messenger, hoaDonId: hoaDonId)
         moiAppCopiedFeedback = true
         Task {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -1128,35 +1128,6 @@ enum MoiCaiAppText {
     🎁 Tặng bạn voucher -20% và nhiều ưu đãi khác khi đăng kí!
     👉 https://appdathang.denncoffee.com
     """
-}
-
-/// Dùng chung cho nút "Mời cài app" và chạm push "đang giao" (AppDelegate, mo="moiApp").
-@MainActor
-enum MoiCaiApp {
-    /// Copy câu mời, mở app Messenger (chủ quán 25/12/2026) rồi báo backend khách của đơn đã được mời — push "đang giao" sau đó
-    /// thôi nhắc. Không mở thẳng được chat của khách: Messenger không nhận mã nào Facebook cấp cho Page.
-    static func copyRoiMoMessenger(hoaDonId: String) {
-        UIPasteboard.general.string = MoiCaiAppText.noiDung
-        if let messenger = URL(string: "https://www.messenger.com/t/") {
-            UIApplication.shared.open(messenger, options: [.universalLinksOnly: true]) { moDuoc in
-                if !moDuoc, let duPhong = URL(string: "fb-messenger://") { UIApplication.shared.open(duPhong) }
-            }
-        }
-        // App xuống nền ngay khi Messenger mở — xin thêm vài giây để request đi xong.
-        let nen = UIApplication.shared.beginBackgroundTask(withName: "da-moi-app")
-        Task {
-            _ = await APIClient.shared.daMoiApp(hoaDonId: hoaDonId)
-            UIApplication.shared.endBackgroundTask(nen)
-        }
-    }
-
-    /// App vừa được push đánh thức từ trạng thái tắt hẳn thì chưa active, lúc đó iOS bỏ qua lệnh mở app khác — chờ tối đa 3 giây.
-    static func tuPush(hoaDonId: String) async {
-        for _ in 0..<30 where UIApplication.shared.applicationState != .active {
-            try? await Task.sleep(nanoseconds: 100_000_000)
-        }
-        copyRoiMoMessenger(hoaDonId: hoaDonId)
-    }
 }
 
 /// Nội dung bill dạng hoá đơn giấy monospace — port 1:1 HoaDonPrinter.BuildContent/BuildFooterContent
