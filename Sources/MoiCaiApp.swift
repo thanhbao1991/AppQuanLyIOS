@@ -1,10 +1,12 @@
 import SwiftUI
 import UIKit
 
-/// Mời khách cài app: copy MoiCaiAppText rồi mở Messenger/Zalo cho người dùng TỰ dán, tự gửi (Zalo/Facebook cấm nhắn tự động).
+/// Mời khách cài app: copy MoiCaiAppText rồi mở Business Suite/Messenger/Zalo cho người dùng TỰ dán, tự gửi (Zalo/Facebook cấm nhắn tự động).
 @MainActor
 enum MoiCaiApp {
     enum Kenh {
+        /// Khách nhắn Page quán — chủ quán trả lời bằng Meta Business Suite.
+        case businessSuite
         case messenger
         /// SĐT của đơn — có thì mở thẳng chat với số đó, nil/không phải số di động thì chỉ mở app Zalo.
         case zalo(sdt: String?)
@@ -14,6 +16,9 @@ enum MoiCaiApp {
     static func moi(_ kenh: Kenh, hoaDonId: String) {
         UIPasteboard.general.string = MoiCaiAppText.noiDung
         switch kenh {
+        case .businessSuite:
+            // business.facebook.com là universal link của app Business Suite; không mở được app thì mở trang web hộp thư.
+            mo("https://business.facebook.com/latest/inbox/all", duPhong: "https://business.facebook.com/latest/inbox/all")
         case .messenger:
             // Không mở thẳng được chat của khách: Messenger không nhận mã nào Facebook cấp cho Page.
             mo("https://www.messenger.com/t/", duPhong: "fb-messenger://")
@@ -39,7 +44,7 @@ enum MoiCaiApp {
         return so.count == 10 && so.hasPrefix("0") ? so : nil
     }
 
-    /// Chạm push "đang giao" (chủ quán 25/12/2026 chọn: hiện 2 nút Messenger / Zalo). Trình bày bằng UIKit từ màn trên cùng vì lúc
+    /// Chạm push "đang giao" (chủ quán 25/12/2026 chọn: hiện 3 nút Business Suite / Messenger / Zalo). Trình bày bằng UIKit từ màn trên cùng vì lúc
     /// chạm có thể đang mở sheet khác — .sheet của SwiftUI ở gốc sẽ không hiện được. App vừa bị đánh thức thì chờ active tối đa 3 giây.
     static func hienChonKenh(hoaDonId: String) async {
         for _ in 0..<30 where UIApplication.shared.applicationState != .active || manTrenCung() == nil {
@@ -76,10 +81,11 @@ private struct MoiCaiAppChonKenhView: View {
     @State private var dangTai = true
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Text("Mời cài app").font(.title3.bold())
             Text(don?.tenKhachHangText ?? " ").font(.headline)
             Text(don?.soDienThoaiText ?? " ").font(.subheadline).foregroundColor(.textMuted)
+            nut("Meta Business Suite", icon: "briefcase.fill", mau: Color(red: 0.11, green: 0.17, blue: 0.2), kenh: .businessSuite)
             nut("Messenger", icon: "message.fill", mau: Color(red: 0, green: 0.52, blue: 1), kenh: .messenger)
             nut("Zalo", icon: "phone.bubble.left.fill", mau: Color(red: 0, green: 0.41, blue: 0.85), kenh: .zalo(sdt: don?.soDienThoaiText))
                 .disabled(dangTai) // chưa có SĐT thì chưa mở đúng chat được
@@ -102,7 +108,7 @@ private struct MoiCaiAppChonKenhView: View {
             Label(ten, systemImage: icon)
                 .font(.title3.bold())
                 .foregroundColor(.white)
-                .frame(maxWidth: .infinity, minHeight: 60)
+                .frame(maxWidth: .infinity, minHeight: 54)
                 .background(mau)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
         }

@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     // Bấm vào push: "mo" = việc cần làm (backend ApnsPushService): "troLy" mở Trợ lý ảo; "moiApp" (đơn đang giao của khách
-    // chưa có app) hiện 2 nút Messenger / Zalo để mời cài app.
+    // chưa có app) hiện 3 nút Business Suite / Messenger / Zalo để mời cài app.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         let mo = info["mo"] as? String, hoaDonId = info["hoaDonId"] as? String
