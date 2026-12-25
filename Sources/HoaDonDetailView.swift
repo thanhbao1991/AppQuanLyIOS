@@ -1098,6 +1098,13 @@ struct HoaDonDetailView: View {
 
     private func copyMoiCaiApp() {
         UIPasteboard.general.string = MoiCaiAppText.noiDung
+        // Chủ quán 25/12/2026: copy xong mở luôn app Messenger để chọn khách + dán. Không mở thẳng được chat của khách
+        // (Messenger không nhận mã nào Facebook cấp cho Page).
+        if let messenger = URL(string: "https://www.messenger.com/t/") {
+            UIApplication.shared.open(messenger, options: [.universalLinksOnly: true]) { moDuoc in
+                if !moDuoc, let duPhong = URL(string: "fb-messenger://") { UIApplication.shared.open(duPhong) }
+            }
+        }
         moiAppCopiedFeedback = true
         Task {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
