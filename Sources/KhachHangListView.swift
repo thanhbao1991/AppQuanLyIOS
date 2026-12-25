@@ -16,6 +16,9 @@ struct KhachHangListView: View {
     @State private var loadFailed = false
     @State private var viTienFor: KhachHangDto?
     @State private var lichSuFor: KhachHangDto?
+    // SePay dừng → mở nạp Xu qua nhân viên (26/12/2026); tải mỗi lần vào màn.
+    @State private var napXuBat = false
+    @State private var napXuFor: KhachHangDto?
 
     @State private var isMergeMode = false
     @State private var mergeSelection: [KhachHangDto] = []
@@ -37,6 +40,13 @@ struct KhachHangListView: View {
             if isMergeMode {
                 mergeBanner
             }
+            if napXuBat && !isMergeMode {
+                Label("SePay đang dừng — nạp Xu cho khách: bấm \"...\" › Nạp Xu", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundColor(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.vertical, 6)
+                    .background(Color.orange.opacity(0.12))
+            }
 
             if !hasLoaded {
                 fullScreenLoading()
@@ -55,7 +65,8 @@ struct KhachHangListView: View {
                             onTap: { handleRowTap(item) },
                             onDelete: { deleting = item },
                             onViTien: { viTienFor = item },
-                            onLichSu: { lichSuFor = item }
+                            onLichSu: { lichSuFor = item },
+                            onNapXu: napXuBat ? { napXuFor = item } : nil
                         )
                     }
                 }
@@ -99,6 +110,9 @@ struct KhachHangListView: View {
         .sheet(item: $lichSuFor) { item in
             KhachHangLichSuView(khach: item)
         }
+        .sheet(item: $napXuFor) { item in
+            NapXuNhanVienSheet(khachHangId: item.id, tenKhach: item.tenHienThiUuTien) { Task { await load() } }
+        }
         .sheet(isPresented: $showMergeReview) {
             MergeReviewSheet(selection: mergeSelection) {
                 isMergeMode = false
@@ -135,6 +149,7 @@ struct KhachHangListView: View {
     }
 
     private func load() async {
+        napXuBat = await APIClient.shared.getNapXuTrangThai()?.dangBat ?? false
         let fresh = await APIClient.shared.getAllKhachHangOrNil()
         if let fresh { items = fresh; BoNhoTam.luu("khachHang", fresh) }
         loadFailed = fresh == nil
@@ -151,6 +166,7 @@ private struct KhachHangRowView: View {
     let onDelete: () -> Void
     let onViTien: () -> Void
     let onLichSu: () -> Void
+    var onNapXu: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 10) {
@@ -195,6 +211,9 @@ private struct KhachHangRowView: View {
                 PopoverMenu(width: 240) {
                     PopoverMenuItem("Ví tiền", systemImage: "wallet.pass") { onViTien() }
                     PopoverMenuItem("Lịch sử mua hàng", systemImage: "clock.arrow.circlepath") { onLichSu() }
+                    if let onNapXu {
+                        PopoverMenuItem("Nạp Xu", systemImage: "plus.circle") { onNapXu() }
+                    }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .foregroundColor(.textMuted)

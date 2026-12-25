@@ -286,6 +286,10 @@ struct TroLyView: View {
                 if mo, cb.loai == "Graylist", !cb.daXuLy {
                     GraylistDuyetList { Task { await taiCanhBao() } }
                 }
+                // Việc gom "Duyệt nạp Xu chuyển khoản" (26/12/2026, chỉ admin): nhân viên nạp lúc SePay dừng, chủ quán xem app ngân hàng rồi duyệt.
+                if mo, cb.loai == "NapXuNV", !cb.daXuLy {
+                    NapXuDuyetList { Task { await taiCanhBao() } }
+                }
 
                 if mo, let ct = cb.chiTiet, !ct.isEmpty {
                     ScrollView(.horizontal) {
@@ -366,6 +370,7 @@ struct TroLyView: View {
         case "TenZalo": return "person.text.rectangle"
         case "BatDonHoc": return "brain"
         case "Graylist": return "hand.raised.fill"
+        case "NapXuNV": return "banknote"
         default: return "server.rack"
         }
     }
@@ -373,7 +378,7 @@ struct TroLyView: View {
     private static func mauLoai(_ loai: String) -> Color {
         switch loai {
         case "Loi", "Backup": return .red
-        case "TenZalo", "BatDonHoc", "Graylist": return .blue
+        case "TenZalo", "BatDonHoc", "Graylist", "NapXuNV": return .blue
         default: return .orange
         }
     }
@@ -386,7 +391,7 @@ struct TroLyView: View {
         case "Backup": ten = "Backup"
         case "TenZalo": ten = "Tin Zalo"
         case "BatDonHoc": ten = "Bắt đơn AI"
-        case "Graylist": ten = "Khách hàng"
+        case "Graylist", "NapXuNV": ten = "Khách hàng"
         default: ten = "Máy chủ"
         }
         var parts = [ten]
@@ -463,6 +468,7 @@ struct TroLyView: View {
         "man-ban-do-khach": "map",
         "so-du-ai": "cpu",
         "han-muc-sepay": "building.columns",
+        "nap-xu-nhan-vien": "person.badge.plus",
     ]
 
     private static let maSoDuAi = "so-du-ai"
@@ -483,7 +489,8 @@ struct TroLyView: View {
         + nhanVienGiao.filter { $0.kieuLuong != nil }.sorted { $0.thuTu < $1.thuTu }
             .map { TroLyCauHoi(ma: Self.maLuong($0.ten), noiDung: "Tính lương \($0.ten)", nhom: "Chi Phí") }
         + [TroLyCauHoi(ma: Self.maSoDuAi, noiDung: "Số dư AI (OpenRouter)", nhom: "Chi Phí"),
-           TroLyCauHoi(ma: Self.maHanMucSePay, noiDung: "Giao dịch SePay còn lại", nhom: "Chi Phí")]
+           TroLyCauHoi(ma: Self.maHanMucSePay, noiDung: "Giao dịch SePay còn lại", nhom: "Chi Phí"),
+           TroLyCauHoi(ma: "nap-xu-nhan-vien", noiDung: "Nạp Xu qua nhân viên", nhom: "Chi Phí")]
     }
 
     @ViewBuilder private static func manXem(_ ma: String) -> some View {
@@ -549,7 +556,9 @@ struct TroLyView: View {
 
     @ViewBuilder
     private func cauHoiRow(_ c: TroLyCauHoi) -> some View {
-        if c.ma == Self.maHanMucSePay {
+        if c.ma == "nap-xu-nhan-vien" {
+            NapXuCheDoRow()
+        } else if c.ma == Self.maHanMucSePay {
             // Số dư AI và hạn mức SePay tải cùng lúc (taiSoDuAi). Còn ≤ 30 ngày thì đỏ — trùng mốc backend ghi "Cần xử lý".
             HStack(spacing: 12) {
                 nhanCauHoi(c)

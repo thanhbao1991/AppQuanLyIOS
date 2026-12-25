@@ -229,6 +229,22 @@ actor APIClient {
         return env.data
     }
 
+    /// GET trả data của envelope (nil = lỗi/không thành công) — dùng cho màn viết ở file khác (vd NapXuNhanVienView).
+    func layData<T: Decodable>(_ path: String) async -> T? {
+        let (data, _) = await send(makeRequest(path))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<T>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
+    /// POST/PUT JSON → (data, câu lỗi máy chủ).
+    func guiData<T: Decodable, B: Encodable>(_ path: String, method: String, body: B) async -> (T?, String?) {
+        let (data, _) = await send(makeRequest(path, method: method, body: jsonBody(body)))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<T>.self, from: data) else {
+            return (nil, "Không có phản hồi từ server.")
+        }
+        return env.isSuccess ? (env.data, nil) : (nil, env.message)
+    }
+
     func getSePayHanMuc() async -> SePayHanMucDto? {
         let req = makeRequest("/api/dashboard/sepay-han-muc")
         let (data, _) = await send(req)
