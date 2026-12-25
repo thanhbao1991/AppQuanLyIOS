@@ -1198,6 +1198,23 @@ struct KhachHangDto: Codable, Identifiable {
     }
 }
 
+/// Khớp GraylistDto (Backend, 25/12/2026) — khách bị hạn chế Xu hộp quà. Xem GraylistView.
+struct GraylistDto: Decodable {
+    let xuHopQua: Int
+    let khachs: [GraylistKhachDto]
+}
+
+struct GraylistKhachDto: Decodable, Identifiable {
+    var id: String { khachHangId }
+    let khachHangId: String
+    let ten: String
+    let soDienThoai: String
+    let ngayVao: String
+
+    /// "2026-12-25T10:05:00" → "25/12/2026".
+    var ngayVaoNgan: String { ngayVao.prefix(10).split(separator: "-").reversed().joined(separator: "/") }
+}
+
 struct KhachHangCreateRequest: Encodable {
     let ten: String
     let duocNhanVoucher: Bool

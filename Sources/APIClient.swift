@@ -1770,6 +1770,23 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    // Graylist (25/12/2026) — chỉ tài khoản admin, máy chủ trả 403 với tài khoản khác.
+
+    /// nil = tải lỗi, khác với danh sách trống.
+    func getGraylistOrNil() async -> GraylistDto? {
+        let (data, _) = await send(makeRequest("/api/graylist"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<GraylistDto>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
+    func themGraylist(khachHangId: String) async -> ActionResult {
+        await executeAction(makeRequest("/api/graylist/\(khachHangId)", method: "PUT"))
+    }
+
+    func boGraylist(khachHangId: String) async -> ActionResult {
+        await executeAction(makeRequest("/api/graylist/\(khachHangId)", method: "DELETE"))
+    }
+
     /// Toàn bộ khách hàng (không lọc) — dùng cho tính năng đồng bộ Danh bạ, take cao để chắc chắn
     /// lấy hết (GetAllAsync bên backend không có cap cứng, chỉ giới hạn khi truyền take).
     /// nil = tải LỖI, khác với [] = thật sự trống — màn danh sách dùng bản này để không hiện "trống" khi chỉ rớt mạng.

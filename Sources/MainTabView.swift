@@ -425,6 +425,14 @@ private struct MoreMenuView: View {
                     } label: {
                         MenuLabel("Khách hàng", "person.2")
                     }
+                    // Graylist (25/12/2026): khách bị hạn chế Xu hộp quà. Chỉ chủ quán thấy, máy chủ cũng chỉ cho Admin.
+                    if Prefs.lastTaiKhoan.lowercased() == "admin" {
+                        NavigationLink {
+                            GraylistView()
+                        } label: {
+                            MenuLabel("Graylist", "hand.raised")
+                        }
+                    }
                     NavigationLink {
                         TenDuongListView()
                     } label: {
