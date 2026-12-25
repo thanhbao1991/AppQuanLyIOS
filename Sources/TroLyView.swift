@@ -120,6 +120,7 @@ struct TroLyView: View {
     @State private var suaTon: TroLyTraLoi.Dong?
     @State private var soDuAi: AiBalanceDto?
     @State private var daTaiSoDuAi = false
+    @State private var hanMucSePay: SePayHanMucDto?
 
     var body: some View {
         List {
@@ -209,8 +210,26 @@ struct TroLyView: View {
 
     /// Gọi sang OpenRouter nên chỉ tải khi dòng Số dư AI hiện ra, không tải cùng các câu khác.
     private func taiSoDuAi() async {
-        soDuAi = await APIClient.shared.getAiBalance()
+        async let ai = APIClient.shared.getAiBalance()
+        async let sp = APIClient.shared.getSePayHanMuc()
+        let (a, s) = await (ai, sp)
+        soDuAi = a
+        hanMucSePay = s
         daTaiSoDuAi = true
+    }
+
+    /// "2027-07-21T00:00:00" → "21/07/2027".
+    private static func ngayVN(_ iso: String?) -> String? {
+        guard let iso, iso.count >= 10 else { return nil }
+        let p = iso.prefix(10).split(separator: "-")
+        return p.count == 3 ? "\(p[2])/\(p[1])/\(p[0])" : nil
+    }
+
+    private static func soNghin(_ n: Int) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.groupingSeparator = "."
+        return f.string(from: NSNumber(value: n)) ?? "\(n)"
     }
 
     /// Tải lại riêng mục Cần xử lý (sau khi duyệt tên gửi Zalo — số khách ở tiêu đề đổi, hết thì việc tự xong).
@@ -443,9 +462,11 @@ struct TroLyView: View {
         "man-bao-hoa": "chart.bar",
         "man-ban-do-khach": "map",
         "so-du-ai": "cpu",
+        "han-muc-sepay": "building.columns",
     ]
 
     private static let maSoDuAi = "so-du-ai"
+    private static let maHanMucSePay = "han-muc-sepay"
 
     /// Mục dời từ Menu sang (user 28/10/2026: trợ lý để đọc/xem, Menu chỉ giữ việc sửa) — app tự chèn vào cuối nhóm
     /// liên quan, kéo thả như câu hỏi; server không biết các mã này. Màn xem chạm là mở màn riêng, không bung tại chỗ
@@ -461,7 +482,8 @@ struct TroLyView: View {
         // 1 thẻ "Tính lương <tên>" cho mỗi người giao có kiểu lương, theo thứ tự trên tài khoản.
         + nhanVienGiao.filter { $0.kieuLuong != nil }.sorted { $0.thuTu < $1.thuTu }
             .map { TroLyCauHoi(ma: Self.maLuong($0.ten), noiDung: "Tính lương \($0.ten)", nhom: "Chi Phí") }
-        + [TroLyCauHoi(ma: Self.maSoDuAi, noiDung: "Số dư AI (OpenRouter)", nhom: "Chi Phí")]
+        + [TroLyCauHoi(ma: Self.maSoDuAi, noiDung: "Số dư AI (OpenRouter)", nhom: "Chi Phí"),
+           TroLyCauHoi(ma: Self.maHanMucSePay, noiDung: "Giao dịch SePay còn lại", nhom: "Chi Phí")]
     }
 
     @ViewBuilder private static func manXem(_ ma: String) -> some View {
@@ -527,15 +549,43 @@ struct TroLyView: View {
 
     @ViewBuilder
     private func cauHoiRow(_ c: TroLyCauHoi) -> some View {
-        if c.ma == Self.maSoDuAi {
+        if c.ma == Self.maHanMucSePay {
+            // Số dư AI và hạn mức SePay tải cùng lúc (taiSoDuAi). Còn ≤ 30 ngày thì đỏ — trùng mốc backend ghi "Cần xử lý".
+            HStack(spacing: 12) {
+                nhanCauHoi(c)
+                Spacer()
+                if let h = hanMucSePay {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(Self.soNghin(h.conLai)) / \(Self.soNghin(h.hanMuc))")
+                            .font(.body.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundColor((h.ngayConLai ?? 999) <= 30 ? .red : .primary)
+                        if let ngay = Self.ngayVN(h.ngayHet) {
+                            Text("hết khoảng \(ngay)").font(.caption).foregroundColor(.textMuted)
+                        }
+                    }
+                } else if daTaiSoDuAi {
+                    Text("Không lấy được").font(.subheadline).foregroundColor(.textMuted)
+                } else {
+                    ProgressView()
+                }
+            }
+            .padding(.vertical, 4)
+            .task { if !daTaiSoDuAi { await taiSoDuAi() } }
+        } else if c.ma == Self.maSoDuAi {
             HStack(spacing: 12) {
                 nhanCauHoi(c)
                 Spacer()
                 if let s = soDuAi {
-                    Text("$\(s.remaining, specifier: "%.2f")")
-                        .font(.body.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundColor(s.remaining < 1 ? .red : .primary)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("$\(s.remaining, specifier: "%.2f")")
+                            .font(.body.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundColor(s.remaining < 1 || (s.ngayConLai ?? 999) <= 30 ? .red : .primary)
+                        if let n = s.ngayConLai {
+                            Text("còn khoảng \(n) ngày").font(.caption).foregroundColor(.textMuted)
+                        }
+                    }
                 } else if daTaiSoDuAi {
                     Text("Không lấy được").font(.subheadline).foregroundColor(.textMuted)
                 } else {

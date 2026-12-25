@@ -1571,7 +1571,19 @@ struct AiBalanceDto: Decodable {
     let totalCredits: Double
     let totalUsage: Double
     let remaining: Double
+    let moiThang: Double?      // tiêu 30 ngày gần nhất (backend 26/12/2026; server cũ không có → nil)
+    let ngayConLai: Int?       // với tốc độ đó còn dùng được khoảng bao nhiêu ngày
     let modelUsages: [AiModelUsageDto]
+}
+
+/// GET /api/dashboard/sepay-han-muc — hạn mức giao dịch gói năm SePay, hiện dưới Số dư AI (26/12/2026).
+struct SePayHanMucDto: Decodable {
+    let daDung: Int
+    let hanMuc: Int
+    let conLai: Int
+    let moiNgay: Double
+    let ngayHet: String?       // "2027-07-21T00:00:00"
+    let ngayConLai: Int?
 }
 
 // ---- Công tắc thông minh Tuya/Smart Life — GET /api/cong-tac (màn "Công tắc" ở Menu) ----

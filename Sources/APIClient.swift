@@ -229,6 +229,13 @@ actor APIClient {
         return env.data
     }
 
+    func getSePayHanMuc() async -> SePayHanMucDto? {
+        let req = makeRequest("/api/dashboard/sepay-han-muc")
+        let (data, _) = await send(req)
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<SePayHanMucDto>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
     /// Số dư Zalo OTP (ZBS Account) sau lần gửi OTP gần nhất — tab Menu, dưới số dư AI.
     func getZaloBalance() async -> ZaloBalanceDto? {
         let req = makeRequest("/api/dashboard/zalo-balance")
