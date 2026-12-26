@@ -1093,6 +1093,8 @@ struct LuongShipperDto: Decodable {
     let doanhThuShip: Double
     let chiXang: Double
     let chiUng: Double
+    /// false = người này không có mục "Ứng (Tên)" trừ vào lương (Khánh bỏ 27/12/2026) → ẩn dòng Ứng; nil = server cũ.
+    let coUng: Bool?
     /// "TheoDoanhThu" | "CoDinh" | nil (server cũ chưa có) — lấy từ tài khoản của người đó.
     let kieuLuong: String?
 }

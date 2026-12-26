@@ -90,7 +90,9 @@ struct TinhLuongView: View {
                 if !isNha {
                     AmountRow(label: "Đơn \(shipperTen) ship", value: luong?.doanhThuShip ?? 0)
                 }
-                AmountRow(label: "Ứng \(shipperTen)", value: luong?.chiUng ?? 0)
+                if luong?.coUng != false {
+                    AmountRow(label: "Ứng \(shipperTen)", value: luong?.chiUng ?? 0)
+                }
                 AmountRow(label: "Chi xăng \(shipperTen)", value: luong?.chiXang ?? 0)
                 Divider()
                 if moCaiDat {
