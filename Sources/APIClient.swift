@@ -1291,6 +1291,18 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    /// Cài đặt thông báo của máy đang dùng (phiên hiện tại).
+    func getThongBaoMay() async -> ThongBaoMayDto? {
+        let (data, _) = await send(makeRequest("/api/thong-bao-may"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<ThongBaoMayDto>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
+    func saveThongBaoMay(tat: [String]) async -> ActionResult {
+        let req = makeRequest("/api/thong-bao-may", method: "PUT", body: jsonBody(["tat": tat]))
+        return await executeAction(req)
+    }
+
     func getThongKeChiTieu(ngay: Int, thang: Int, nam: Int) async -> ThongKeChiTieuDto? {
         await getThongKe("chi-tieu-ngay", ngay: ngay, thang: thang, nam: nam)
     }

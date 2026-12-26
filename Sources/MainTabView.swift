@@ -457,6 +457,11 @@ private struct MoreMenuView: View {
 
                 Section("Hệ thống") {
                     NavigationLink {
+                        ThongBaoMayView()
+                    } label: {
+                        MenuLabel("Thông báo trên máy này", "bell")
+                    }
+                    NavigationLink {
                         CauHinhAppNhanVienView()
                     } label: {
                         MenuLabel("Cấu hình App nhân viên", "bell.badge")

@@ -936,6 +936,22 @@ struct CauHinhThongBaoNhanVienDto: Codable {
     var xoa: Bool
 }
 
+/// GET api/thong-bao-may — các loại push của máy này, nhóm + chữ do backend trả.
+struct ThongBaoMayDto: Codable {
+    var nhom: [ThongBaoMayNhomDto]
+}
+
+struct ThongBaoMayNhomDto: Codable {
+    var ten: String
+    var muc: [ThongBaoMayMucDto]
+}
+
+struct ThongBaoMayMucDto: Codable {
+    var khoa: String
+    var ten: String
+    var bat: Bool
+}
+
 /// Một phong bì lì xì Tết (19/12/2026): giá trị Xu + tỉ lệ (trọng số) ra phong bì đó.
 struct LiXiTetMucDto: Codable, Identifiable, Hashable {
     var id = UUID()
