@@ -579,7 +579,7 @@ struct HoaDonDetailView: View {
                     Task { await run { await APIClient.shared.nhanDonApp(hoaDonId: hoaDonId) } }
                 }
 
-                // Tin mời khách cài app (23/12/2026) — 5 mẫu xoay vòng, xem MoiCaiAppText.
+                // Tin mời khách cài app (23/12/2026) — 30 mẫu bốc ngẫu nhiên, xem MoiCaiAppText.
                 ActionButtonView(
                     icon: moiAppCopiedFeedback ? AppIcon.daCopy : "iphone", code: nil,
                     caption: moiAppCopiedFeedback ? "Đã copy" : "Mời cài app", color: .brandPrimary, compact: true
