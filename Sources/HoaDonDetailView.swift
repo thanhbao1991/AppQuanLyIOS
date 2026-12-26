@@ -579,7 +579,7 @@ struct HoaDonDetailView: View {
                     Task { await run { await APIClient.shared.nhanDonApp(hoaDonId: hoaDonId) } }
                 }
 
-                // Tin mời khách cài app (23/12/2026) — giống F8 Desktop, xem MoiCaiAppText.
+                // Tin mời khách cài app (23/12/2026) — 5 mẫu xoay vòng, xem MoiCaiAppText.
                 ActionButtonView(
                     icon: moiAppCopiedFeedback ? AppIcon.daCopy : "iphone", code: nil,
                     caption: moiAppCopiedFeedback ? "Đã copy" : "Mời cài app", color: .brandPrimary, compact: true
@@ -1116,18 +1116,6 @@ struct HoaDonDetailView: View {
             linkCopiedFeedback = false
         }
     }
-}
-
-/// Tin mẫu mời khách cài app đặt hàng — BẢN SAO chữ của TraSuaApp.Desktop/Helpers/MoiCaiAppClipboard.cs
-/// (chủ quán chốt 26/12/2026). Sửa một bên thì sửa cả hai. Ưu đãi phải khớp voucher APPFIRST (giảm 20% đơn đầu).
-/// Chỉ copy để nhân viên dán gửi tay — không tự gửi (Zalo/Facebook cấm nhắn tự động).
-enum MoiCaiAppText {
-    static let noiDung = """
-    🛵 Đơn hàng đang được giao đến bạn.
-    📲 Mời bạn tải app Đenn Coffee để lựa và đặt món nhanh hơn.
-    🎁 Nhận ngay voucher giảm giá 20% và nhiều ưu đãi khác khi đăng kí!
-    👉 https://appdathang.denncoffee.com
-    """
 }
 
 /// Nội dung bill dạng hoá đơn giấy monospace — port 1:1 HoaDonPrinter.BuildContent/BuildFooterContent

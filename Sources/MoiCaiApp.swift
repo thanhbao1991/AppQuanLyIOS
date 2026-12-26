@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Mời khách cài app: copy MoiCaiAppText rồi mở Business Suite/Messenger/Zalo cho người dùng TỰ dán, tự gửi (Zalo/Facebook cấm nhắn tự động).
+/// Mời khách cài app: copy một mẫu MoiCaiAppText rồi mở Business Suite/Messenger/Zalo cho người dùng TỰ dán, tự gửi (Zalo/Facebook cấm nhắn tự động).
 @MainActor
 enum MoiCaiApp {
     enum Kenh {
@@ -14,7 +14,7 @@ enum MoiCaiApp {
 
     /// Báo backend khách của đơn đã được mời — push "đang giao" sau đó ghi "(đã mời dd/MM)".
     static func moi(_ kenh: Kenh, hoaDonId: String) {
-        UIPasteboard.general.string = MoiCaiAppText.noiDung
+        UIPasteboard.general.string = MoiCaiAppText.layMauKe()
         switch kenh {
         case .businessSuite:
             // business.facebook.com là universal link của app Business Suite; không mở được app thì mở trang web hộp thư.
@@ -113,5 +113,71 @@ private struct MoiCaiAppChonKenhView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// 5 mẫu tin mời cài app, xoay vòng mỗi lần bấm (chủ quán chốt chữ 26/12/2026, giữ nguyên từng chữ). CHỈ AppQuanLy — F8 Desktop dùng
+/// câu riêng ở TinMoiCaiApp.cs. Ưu đãi phải khớp voucher APPFIRST (giảm 20% đơn đầu, không mức tối đa) — đổi voucher thì sửa chữ.
+enum MoiCaiAppText {
+    static let khoaLuot = "moiCaiApp.luot"
+
+    static let mau = [
+        """
+        🛵 Đơn hàng của bạn đang được giao đến nơi. Cảm ơn bạn đã tin tưởng và lựa chọn Đenn Coffee. 🥰
+
+        📲 Hệ thống gửi bạn thông tin ứng dụng Đenn Coffee để thuận tiện hơn trong những lần đặt món tiếp theo.
+
+        🎁 Tài khoản mới có ưu đãi giảm 20% cho đơn hàng đầu tiên trên app.
+
+        👉 https://appdathang.denncoffee.com
+        """,
+        """
+        🥰 Cảm ơn bạn đã dành sự tin yêu cho Đenn Coffee!
+
+        🛵 Đơn hàng của bạn hiện đang được giao đến nơi.
+
+        📲 Hệ thống xin gửi bạn đường dẫn ứng dụng đặt hàng của quán để tham khảo và sử dụng khi cần.
+
+        🎁 Khách hàng mới được giảm 20% cho đơn đầu tiên trên app.
+
+        👉 https://appdathang.denncoffee.com
+        """,
+        """
+        🛵 Đơn hàng đang được giao đến bạn. Đenn Coffee cảm ơn bạn rất nhiều! 🥰
+
+        📲 Hệ thống xin chia sẻ ứng dụng Đenn Coffee để bạn tiện lưu lại, sử dụng khi muốn đặt món vào những lần tiếp theo.
+
+        🎁 Bạn sẽ được giảm 20% cho đơn hàng đầu tiên khi đặt qua app.
+
+        👉 https://appdathang.denncoffee.com
+        """,
+        """
+        🛵 Đơn hàng đang trên đường đến bạn rồi nhé! ❤️
+
+        Cảm ơn bạn đã tiếp tục ủng hộ Đenn Coffee.
+
+        📲 Hệ thống gửi kèm ứng dụng đặt hàng của quán để bạn tiện sử dụng khi cần, không phải mất thời gian nhắn tin đặt món.
+
+        🎁 Đơn đầu tiên trên app được giảm 20%.
+
+        👉 https://appdathang.denncoffee.com
+        """,
+        """
+        🛵 Đơn hàng của bạn đang được giao đến. Cảm ơn bạn đã lựa chọn Đenn Coffee! 🥰
+
+        📲 Một thông tin nhỏ từ hệ thống: Đenn Coffee đã có ứng dụng đặt hàng riêng, giúp bạn chủ động lựa chọn món và theo dõi đơn hàng.
+
+        🎁 Nếu chưa từng đặt qua app, bạn được giảm 20% cho đơn đầu tiên.
+
+        👉 https://appdathang.denncoffee.com
+        """
+    ]
+
+    /// Mẫu của lượt này rồi chuyển sang mẫu kế — lượt nhớ riêng từng máy, tắt app không mất.
+    static func layMauKe(_ luu: UserDefaults = .standard) -> String {
+        let luot = luu.integer(forKey: khoaLuot)
+        let viTri = mau.indices.contains(luot) ? luot : 0
+        luu.set((viTri + 1) % mau.count, forKey: khoaLuot)
+        return mau[viTri]
     }
 }
