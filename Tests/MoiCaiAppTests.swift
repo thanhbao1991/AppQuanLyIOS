@@ -16,14 +16,14 @@ final class MoiCaiAppTests: XCTestCase {
         luu.removePersistentDomain(forName: ten)
         defer { luu.removePersistentDomain(forName: ten) }
 
-        XCTAssertEqual(MoiCaiAppText.mau.count, 30)
+        XCTAssertEqual(MoiCaiAppText.mau.count, 25)
         var truoc = ""
         for _ in 0..<20 {
-            let vong = (0..<30).map { _ in MoiCaiAppText.layMauKe(luu) }
-            XCTAssertEqual(Set(vong).count, 30)
+            let vong = (0..<25).map { _ in MoiCaiAppText.layMauKe(luu) }
+            XCTAssertEqual(Set(vong).count, 25)
             XCTAssertNotEqual(vong[0], truoc) // sang vòng mới không lặp ngay mẫu vừa dùng
             XCTAssertTrue(vong.allSatisfy { $0.contains("20%") && $0.hasSuffix("\n\n👉 https://appdathang.denncoffee.com") })
-            truoc = vong[29]
+            truoc = vong[24]
         }
 
         luu.set([99], forKey: MoiCaiAppText.khoaConLai) // số lưu ngoài khoảng (sau này bớt mẫu) → xáo lại, không văng
