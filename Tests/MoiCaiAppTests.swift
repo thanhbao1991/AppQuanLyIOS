@@ -10,23 +10,8 @@ final class MoiCaiAppTests: XCTestCase {
         XCTAssertNil(MoiCaiApp.soZalo(nil))
     }
 
-    func test_layMauKe_dungHet30MauMoiLap() throws {
-        let ten = "MoiCaiAppTests"
-        let luu = try XCTUnwrap(UserDefaults(suiteName: ten))
-        luu.removePersistentDomain(forName: ten)
-        defer { luu.removePersistentDomain(forName: ten) }
-
-        XCTAssertEqual(MoiCaiAppText.mau.count, 25)
-        var truoc = ""
-        for _ in 0..<20 {
-            let vong = (0..<25).map { _ in MoiCaiAppText.layMauKe(luu) }
-            XCTAssertEqual(Set(vong).count, 25)
-            XCTAssertNotEqual(vong[0], truoc) // sang vòng mới không lặp ngay mẫu vừa dùng
-            XCTAssertTrue(vong.allSatisfy { $0.contains("20%") && $0.hasSuffix("\n\n👉 https://appdathang.denncoffee.com") })
-            truoc = vong[24]
-        }
-
-        luu.set([99], forKey: MoiCaiAppText.khoaConLai) // số lưu ngoài khoảng (sau này bớt mẫu) → xáo lại, không văng
-        XCTAssertFalse(MoiCaiAppText.layMauKe(luu).isEmpty)
+    func test_posterDongGoi_coSan() throws {
+        let anh = try XCTUnwrap(PosterMoiApp.anh())
+        XCTAssertEqual(anh.size.width / anh.size.height, 0.8, accuracy: 0.01)
     }
 }
