@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// Chỉnh ngưỡng/số tiền các tính năng giữ chân khách trong app khách (AppDatHangIOS) —
-/// giới thiệu bạn bè, sinh nhật, vòng quay may mắn, thẻ sưu tập ly — và phí ship (không thuộc
-/// gamification nhưng dùng chung API/màn hình config app khách này cho gọn). GET/PUT
-/// api/GamificationConfig.
+/// Cấu hình app khách (AppDatHang iOS/Android): giờ mở bán, hotline, điểm danh, Mời bạn, hộp quà may mắn; luật ship chỉ
+/// xem (máy chủ gửi câu tả). GET/PUT api/GamificationConfig. Rà lại theo code 27/12/2026.
 struct GamificationConfigView: View {
     @State private var config: GamificationConfigDto?
     @State private var hasLoaded = false
@@ -96,42 +94,40 @@ private struct GamificationConfigForm: View {
             } header: {
                 Label("Hotline quán", systemImage: "phone")
             } footer: {
-                Text("App khách hiện số này ở nút \"Liên hệ nhân viên để huỷ đơn\" (khách không tự huỷ đơn được nữa) — bấm vào sẽ tự gọi điện.")
+                Text("Khách bấm \"☎ Hỗ trợ\" ở đơn đang xử lý là gọi số này.")
+            }
+
+            if let luatShip = config.luatShip, !luatShip.isEmpty {
+                Section {
+                    Text(luatShip)
+                } header: {
+                    Label("Phí ship", systemImage: "bicycle")
+                } footer: {
+                    Text("Chỉ để xem, không chỉnh ở đây.")
+                }
             }
 
             Section {
-                kmRow("Km thưởng hạng Thành Viên", value: $config.shipKmThuongThanhVien)
-                kmRow("Km thưởng hạng Bạc", value: $config.shipKmThuongBac)
-                kmRow("Km thưởng hạng Vàng", value: $config.shipKmThuongVang)
-                kmRow("Km thưởng hạng Kim Cương", value: $config.shipKmThuongKimCuong)
-                moneyRow("Phí mỗi km vượt", value: $config.shipPhiMoiKm)
-            } header: {
-                Label("Phí ship", systemImage: "bicycle")
-            } footer: {
-                Text("Miễn phí = số ly × 0,5km + km thưởng hạng tháng trước. Vượt thì tính theo km, làm tròn lên 1.000đ.")
-            }
-
-            Section {
-                moneyRow("Thưởng ngày 1-6", value: $config.diemDanhThuongThuong)
-                moneyRow("Thưởng ngày 7", value: $config.diemDanhThuongNgay7)
+                moneyRow("Thưởng ngày 1-6", value: $config.diemDanhThuongThuong, donVi: "Xu")
+                moneyRow("Thưởng ngày 7", value: $config.diemDanhThuongNgay7, donVi: "Xu")
             } header: {
                 Label("Điểm danh nhận Xu", systemImage: "calendar")
             } footer: {
-                Text("Điểm danh liên tiếp nhận Xu; bỏ 1 ngày tính lại từ đầu.")
+                Text("Bỏ 1 ngày là tính lại từ đầu. Ngày 7 được thêm 1 lượt mở hộp quà và voucher điểm danh (nếu đang bật ở mục Voucher).")
             }
 
             if config.moiBanBat != nil {
                 Section {
                     Toggle("Bật chương trình", isOn: Binding(get: { config.moiBanBat ?? true }, set: { config.moiBanBat = $0 }))
-                    moneyRow("Xu người mời", value: Binding(get: { config.moiBanXuNguoiMoi ?? 0 }, set: { config.moiBanXuNguoiMoi = $0 }))
-                    moneyRow("Xu bạn mới", value: Binding(get: { config.moiBanXuNguoiDuocMoi ?? 0 }, set: { config.moiBanXuNguoiDuocMoi = $0 }))
+                    moneyRow("Voucher người mời", value: Binding(get: { config.moiBanXuNguoiMoi ?? 0 }, set: { config.moiBanXuNguoiMoi = $0 }))
+                    moneyRow("Voucher bạn mới", value: Binding(get: { config.moiBanXuNguoiDuocMoi ?? 0 }, set: { config.moiBanXuNguoiDuocMoi = $0 }))
                     moneyRow("Đơn đầu tiên tối thiểu", value: Binding(get: { config.moiBanDonToiThieu ?? 0 }, set: { config.moiBanDonToiThieu = $0 }))
                     Stepper((config.moiBanToiDaMoiThang ?? 0) == 0 ? "Không giới hạn số bạn / tháng" : "Tối đa \(config.moiBanToiDaMoiThang ?? 0) bạn / tháng",
                             value: Binding(get: { config.moiBanToiDaMoiThang ?? 0 }, set: { config.moiBanToiDaMoiThang = $0 }), in: 0...100)
                 } header: {
                     Label("Mời bạn", systemImage: "person.2")
                 } footer: {
-                    Text("Khách app nhập SĐT người mời khi đăng ký. Đơn đặt qua app đầu tiên trả đủ thì người mời nhận Xu (Xu bạn mới = 0 là chỉ người mời nhận). Tối đa 0 = không giới hạn. Đơn tối thiểu 0 = đơn nào cũng tính.")
+                    Text("Bạn mới nhập SĐT người mời lúc đăng ký app. Hoàn tất đơn app đầu tiên trong 30 ngày thì cả hai nhận voucher, dùng trong 30 ngày. Để 0đ là bên đó không nhận; đơn tối thiểu 0đ là đơn nào cũng tính.")
                 }
             }
 
@@ -144,14 +140,14 @@ private struct GamificationConfigForm: View {
                 }
 
                 Button {
-                    config.vongQuayPhanThuong.append(VongQuayPhanThuongDto(label: "Ô thưởng mới", trongSo: 10, thuong: 0))
+                    config.vongQuayPhanThuong.append(VongQuayPhanThuongDto(label: "+200 Xu vào ví", trongSo: 1, thuong: 200))
                 } label: {
-                    Label("Thêm ô thưởng", systemImage: "plus")
+                    Label("Thêm phần thưởng", systemImage: "plus")
                 }
             } header: {
-                Label("Vòng quay may mắn", systemImage: "target")
+                Label("Hộp quà may mắn", systemImage: "gift")
             } footer: {
-                Text("Trọng số càng cao thì % trúng càng lớn. Tiền thưởng = 0 nghĩa là \"không trúng\".")
+                Text("Mỗi khách 1 lượt/ngày. Trọng số càng cao càng dễ ra. Tỉ lệ này hiện công khai ở trang Thể lệ Xu, có ghi \"mọi lượt đều trúng\" nên đừng để 0 Xu. Khách bị hạn chế luôn nhận 200 Xu.")
             }
 
             if let errorMessage {
@@ -164,7 +160,7 @@ private struct GamificationConfigForm: View {
         .tint(.brandPrimary)
     }
 
-    private func moneyRow(_ label: String, value: Binding<Double>) -> some View {
+    private func moneyRow(_ label: String, value: Binding<Double>, donVi: String = "đ") -> some View {
         HStack {
             Text(label)
             Spacer()
@@ -172,19 +168,7 @@ private struct GamificationConfigForm: View {
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 100)
-            Text("đ").foregroundColor(.textMuted)
-        }
-    }
-
-    private func kmRow(_ label: String, value: Binding<Double>) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            TextField("0", value: value, format: .number)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 80)
-            Text("km").foregroundColor(.textMuted)
+            Text(donVi).foregroundColor(.textMuted)
         }
     }
 
@@ -192,7 +176,8 @@ private struct GamificationConfigForm: View {
         let tong = list.reduce(0) { $0 + $1.trongSo }
         guard tong > 0 else { return "0%" }
         let pct = Double(item.trongSo) / Double(tong) * 100
-        return String(format: "%.0f%%", pct)
+        // 1 số lẻ như trang Thể lệ Xu — tỉ lệ nhỏ (0,8%) không bị làm tròn thành 1%.
+        return String(format: "%.1f%%", locale: Locale(identifier: "vi_VN"), pct)
     }
 }
 
@@ -207,7 +192,7 @@ private struct VongQuayRowEditor: View {
             Stepper("Trọng số: \(item.trongSo) (\(phanTramText))", value: $item.trongSo, in: 1...1000)
                 .font(.caption)
             HStack {
-                Text("Tiền thưởng")
+                Text("Số Xu nhận")
                     .font(.caption)
                     .foregroundColor(.textMuted)
                 Spacer()
@@ -215,7 +200,7 @@ private struct VongQuayRowEditor: View {
                     .keyboardType(.numberPad)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 100)
-                Text("đ").font(.caption).foregroundColor(.textMuted)
+                Text("Xu").font(.caption).foregroundColor(.textMuted)
             }
         }
         .padding(.vertical, 4)

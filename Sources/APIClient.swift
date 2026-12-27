@@ -1257,8 +1257,7 @@ actor APIClient {
         return env.data ?? []
     }
 
-    // Ngưỡng/số tiền các tính năng giữ chân khách (giới thiệu, sinh nhật, vòng quay, thẻ
-    // tem) trong app khách — trước đây hardcode, giờ chỉnh được từ đây.
+    // Màn "Cấu hình App khách": giờ bán, hotline, điểm danh, Mời bạn, hộp quà may mắn (luật ship chỉ đọc).
     func getGamificationConfig() async -> GamificationConfigDto? {
         let req = makeRequest("/api/GamificationConfig")
         let (data, _) = await send(req)

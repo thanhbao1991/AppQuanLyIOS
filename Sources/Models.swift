@@ -954,11 +954,8 @@ struct ThongBaoMayMucDto: Codable {
 
 struct GamificationConfigDto: Codable {
     var vongQuayPhanThuong: [VongQuayPhanThuongDto]
-    var shipKmThuongThanhVien: Double
-    var shipKmThuongBac: Double
-    var shipKmThuongVang: Double
-    var shipKmThuongKimCuong: Double
-    var shipPhiMoiKm: Double
+    // Luật ship đang chạy, máy chủ ghép sẵn (ShippingFeeHelper.MoTaLuat) — chỉ đọc.
+    var luatShip: String? = nil
     // Giờ mở/đóng cửa (0-24) — app khách dùng chặn đặt hàng ngoài giờ, GioThapDiemView dùng tính
     // gợi ý khung giờ vắng khách chính xác hơn.
     var gioMoCua: Int
@@ -969,7 +966,7 @@ struct GamificationConfigDto: Codable {
     // Hotline quán — app khách (AppDatHangIOS) hiện cho khách gọi khi cần huỷ đơn (2026-09-28, khách
     // không tự huỷ đơn được nữa, giống Long Châu: chỉ có thể liên hệ nhân viên).
     var hotlineQuan: String
-    // Mời bạn (02/12/2026) — optional: backend cũ chưa có thì nil, gửi lại bỏ qua (giữ nguyên ở server).
+    // Mời bạn (02/12/2026) — "xu…" là giá trị VOUCHER từ 22/12/2026, giữ tên cũ theo backend. Optional: backend cũ chưa có thì nil, gửi lại bỏ qua (giữ nguyên ở server).
     var moiBanBat: Bool? = nil
     var moiBanXuNguoiMoi: Double? = nil
     var moiBanXuNguoiDuocMoi: Double? = nil
