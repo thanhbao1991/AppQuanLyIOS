@@ -2,8 +2,6 @@ import SwiftUI
 import CoreLocation
 import UIKit
 
-private struct PhotoTarget: Identifiable { let id: String }
-
 struct HoaDonDetailView: View {
     let hoaDonId: String
     let onChanged: () -> Void
@@ -35,11 +33,6 @@ struct HoaDonDetailView: View {
     /// nên tự tra qua catalog (khớp cách Desktop gán HinhAnh client-side theo SanPhamId, xem
     /// ChiTietHoaDonDto.cs).
     @State private var hinhAnhMap: [String: String] = [:]
-    /// Món đang được đổi/thêm ảnh từ màn này: ảnh chưa có -> chụp camera, đã có -> chọn từ thư viện.
-    @State private var photoCameraId: String?
-    @State private var photoLibraryId: String?
-    @State private var showPhotoLibrary = false
-    @State private var uploadingPhotoId: String?
 
     var body: some View {
         NavigationStack {
@@ -79,24 +72,6 @@ struct HoaDonDetailView: View {
             }
         }
         .task { await load() }
-        .menuPhotoPicker(isPresented: $showPhotoLibrary, onPicked: { data in
-            guard let sanPhamId = photoLibraryId else { return }
-            photoLibraryId = nil
-            Task { await uploadPhoto(sanPhamId: sanPhamId, data: data) }
-        }, onLoi: { photoLibraryId = nil; errorText = $0 })
-        .fullScreenCover(item: Binding(
-            get: { photoCameraId.map(PhotoTarget.init) },
-            set: { photoCameraId = $0?.id }
-        )) { target in
-            CameraPicker { image in
-                photoCameraId = nil
-                guard let image else { return }
-                let kq = image.menuUploadJPEG()
-                if let data = kq.data { Task { await uploadPhoto(sanPhamId: target.id, data: data) } }
-                else { errorText = kq.loi }
-            }
-            .ignoresSafeArea()
-        }
         .sheet(isPresented: $showShipperPicker) {
             shipperPickerSheet
         }
@@ -400,9 +375,7 @@ struct HoaDonDetailView: View {
     @ViewBuilder
     private func itemThumbnail(_ hinhAnh: String?, ten: String, sanPhamId: String?) -> some View {
         Group {
-            if uploadingPhotoId != nil && uploadingPhotoId == sanPhamId {
-                ProgressView().frame(width: 36, height: 36)
-            } else if let hinhAnh, let url = URL(string: hinhAnh) {
+            if let hinhAnh, let url = URL(string: hinhAnh) {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
@@ -419,18 +392,6 @@ struct HoaDonDetailView: View {
                     .frame(width: 36, height: 36)
                     // Không còn bấm để chụp/chọn ảnh món (user 19/11/2026): chỉ đổi ảnh menu qua màn duyệt ảnh ở tab Kê.
             }
-        }
-    }
-
-    private func uploadPhoto(sanPhamId: String, data: Data) async {
-        uploadingPhotoId = sanPhamId
-        defer { uploadingPhotoId = nil }
-        let (url, message) = await APIClient.shared.uploadSanPhamHinhAnh(id: sanPhamId, imageData: data)
-        if let url {
-            // Backend giữ nguyên tên file mỗi lần đổi ảnh -> gắn query cache-bust để AsyncImage tải lại.
-            hinhAnhMap[sanPhamId] = url + "?v=\(Int(Date().timeIntervalSince1970))"
-        } else {
-            errorText = message ?? "Không cập nhật được ảnh."
         }
     }
 

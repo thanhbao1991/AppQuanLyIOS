@@ -242,7 +242,7 @@ private struct VoucherRowView: View {
                     Text("Mã \(item.ma)").font(.caption).foregroundColor(.textMuted)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 1) {
-                        Text(nhanUuDai(item)).font(.caption).fontWeight(.bold).foregroundColor(.dangerColor)
+                        Text(item.nhanGiam ?? nhanUuDai(item)).font(.caption).fontWeight(.bold).foregroundColor(.dangerColor)
                         if let giamToiDa = item.giamToiDa, giamToiDa > 0 {
                             Text("Tối đa \(Int(giamToiDa).formatted())đ").font(.caption2).foregroundColor(.textMuted)
                         }
@@ -303,6 +303,7 @@ private struct VoucherRowView: View {
         return text
     }
 
+    /// Chỉ dùng khi máy chủ chưa gửi nhanGiam (bản Backend cũ).
     private func nhanUuDai(_ item: VoucherDto) -> String {
         if item.loaiGiam == "PhanTram" {
             return "-\(Int(item.phanTramGiam ?? 0))%"
@@ -352,7 +353,9 @@ private struct VoucherEditSheet: View {
     @State private var saving = false
     @State private var errorMessage: String?
 
-    // Khớp VoucherDieuKien bên Backend — thêm điều kiện mới thì thêm 1 dòng ở đây.
+    // Điều kiện NHÂN VIÊN TẠO ĐƯỢC (VoucherDieuKien bên Backend). Voucher máy chủ tự phát — LiXiTet, RotChuanTuan,
+    // ThuongThang, TopThang, MoiBan, DiemDanh7Ngay — cố ý KHÔNG có ở đây: sửa voucher đó thì form hiện câu mô tả máy chủ
+    // gửi (giaiThichDieuKien) thay cho Picker (28/12/2026: trước Picker hiện trống vì không có dòng khớp).
     private let dieuKienOptions = [
         ("DonDauTien", "Đơn app đầu tiên"),
         ("SinhNhat", "Sinh nhật (1 lần/năm)"),
@@ -361,12 +364,12 @@ private struct VoucherEditSheet: View {
         ("DonThuN", "Ưu đãi cho khách quen (1 lần/tài khoản)"),
         ("QuayLai", "Khách lâu không mua quay lại (không dùng liên tiếp)"),
         ("KhungGioThapDiem", "Khung giờ thấp điểm"),
-        ("SoLuongToiThieu", "Số lượng ly tối thiểu"),
+        ("SoLuongToiThieu", "Số lượng ly tối thiểu (1 lần/tài khoản)"),
         ("UpsizeL", "Size L miễn phí (dùng lại sau 30 ngày)"),
         ("UpsizeXL", "Size XL miễn phí (dùng lại sau 30 ngày)"),
         ("ToppingMienPhi", "Topping miễn phí (dùng lại sau 30 ngày)"),
         ("MonMoiTraiNghiem", "Thử món mới (dùng lại sau 30 ngày)"),
-        ("DatLai", "Dùng thử Đặt lại (dùng lại sau 30 ngày)"),
+        ("DatLai", "Dùng thử Đặt lại (1 lần/tài khoản)"),
         ("LenHangBac", "Lên hạng Bạc"),
         ("LenHangVang", "Lên hạng Vàng"),
         ("LenHangKimCuong", "Lên hạng Kim Cương"),
@@ -384,6 +387,18 @@ private struct VoucherEditSheet: View {
         ("Kim Cương", "Chỉ Kim Cương"),
     ]
     private let mucDichOptions = [("", "Chưa phân loại")] + VoucherPhanLoai.tatCa
+
+    /// Voucher máy chủ tự phát (điều kiện không có trong danh sách chọn): không đổi điều kiện, hạng, Size L ở đây.
+    private var dieuKienMayChu: Bool { !dieuKienOptions.contains { $0.0 == dieuKien } }
+    /// Mức giảm do máy chủ quyết — tiền riêng từng khách hoặc giảm theo bậc giá trị đơn: form chỉ hiện, Lưu gửi lại NGUYÊN
+    /// giá trị cũ (voucher tiền riêng lưu 0đ — trước nút Lưu bị khoá vì "số tiền phải > 0").
+    private var khoaMucGiam: Bool { existing?.soTienTheoKhach == true || !(existing?.bacGiam ?? []).isEmpty }
+    /// Có ngưỡng giá trị đơn (Backend VoucherDieuKien.CoDonToiThieu): "Đơn tối thiểu" và Voucher Tết một mức.
+    private var coNguongDon: Bool { dieuKien == "DonToiThieu" || dieuKien == "LiXiTet" }
+    private var moTaDieuKienMayChu: String {
+        let s = existing?.giaiThichDieuKien ?? dieuKien
+        return s.hasPrefix("Điều kiện: ") ? String(s.dropFirst("Điều kiện: ".count)) : s
+    }
 
     init(existing: VoucherDto?, onSaved: @escaping () async -> Void) {
         self.existing = existing
@@ -431,45 +446,71 @@ private struct VoucherEditSheet: View {
                     TextField("Hiện cho khách khi chọn voucher", text: $moTa, axis: .vertical)
                         .lineLimit(2...4)
                 }
-                Section("Loại giảm") {
-                    Picker("Loại giảm", selection: $loaiGiam) {
-                        ForEach(loaiGiamOptions, id: \.0) { value, label in
-                            Text(label).tag(value)
+                if khoaMucGiam {
+                    Section {
+                        Text(existing?.nhanGiam ?? "Theo từng khách")
+                            .fontWeight(.bold).foregroundColor(.dangerColor)
+                        ForEach(existing?.bacGiam ?? [], id: \.self) { bac in
+                            Text("Đơn từ \(Int(bac.donTu).formatted())đ giảm \(Int(bac.giam).formatted())đ")
                         }
-                    }
-                }
-                if loaiGiam == "PhanTram" {
-                    Section("Phần trăm giảm") {
-                        HStack {
-                            TextField("0", value: $phanTramGiam, format: .number)
-                                .keyboardType(.numberPad)
-                            Text("%").foregroundColor(.textMuted)
-                        }
-                    }
-                    Section("Trần giảm tối đa (0 = không giới hạn)") {
-                        HStack {
-                            TextField("0", value: $giamToiDa, format: .number)
-                                .keyboardType(.numberPad)
-                            Text("đ").foregroundColor(.textMuted)
-                        }
+                    } header: {
+                        Text("Mức giảm")
+                    } footer: {
+                        Text((existing?.bacGiam ?? []).isEmpty
+                             ? "Máy chủ gán mức giảm riêng cho từng khách lúc phát voucher — không sửa ở đây."
+                             : "Các bậc giảm đặt trên máy chủ — không sửa ở đây.")
                     }
                 } else {
-                    Section("Số tiền giảm") {
-                        HStack {
-                            TextField("0", value: $soTienGiam, format: .number)
-                                .keyboardType(.numberPad)
-                            Text("đ").foregroundColor(.textMuted)
+                    Section("Loại giảm") {
+                        Picker("Loại giảm", selection: $loaiGiam) {
+                            ForEach(loaiGiamOptions, id: \.0) { value, label in
+                                Text(label).tag(value)
+                            }
+                        }
+                    }
+                    if loaiGiam == "PhanTram" {
+                        Section("Phần trăm giảm") {
+                            HStack {
+                                TextField("0", value: $phanTramGiam, format: .number)
+                                    .keyboardType(.numberPad)
+                                Text("%").foregroundColor(.textMuted)
+                            }
+                        }
+                        Section("Trần giảm tối đa (0 = không giới hạn)") {
+                            HStack {
+                                TextField("0", value: $giamToiDa, format: .number)
+                                    .keyboardType(.numberPad)
+                                Text("đ").foregroundColor(.textMuted)
+                            }
+                        }
+                    } else {
+                        Section("Số tiền giảm") {
+                            HStack {
+                                TextField("0", value: $soTienGiam, format: .number)
+                                    .keyboardType(.numberPad)
+                                Text("đ").foregroundColor(.textMuted)
+                            }
                         }
                     }
                 }
-                Section("Điều kiện áp dụng") {
-                    Picker("Điều kiện", selection: $dieuKien) {
-                        ForEach(dieuKienOptions, id: \.0) { value, label in
-                            Text(label).tag(value)
+                Section {
+                    if dieuKienMayChu {
+                        Text(moTaDieuKienMayChu)
+                    } else {
+                        Picker("Điều kiện", selection: $dieuKien) {
+                            ForEach(dieuKienOptions, id: \.0) { value, label in
+                                Text(label).tag(value)
+                            }
                         }
                     }
+                } header: {
+                    Text("Điều kiện áp dụng")
+                } footer: {
+                    if dieuKienMayChu {
+                        Text("Voucher do máy chủ tự phát — không đổi điều kiện ở đây.")
+                    }
                 }
-                if dieuKien == "DonToiThieu" {
+                if coNguongDon && !khoaMucGiam {
                     Section("Ngưỡng giá trị đơn tối thiểu") {
                         HStack {
                             TextField("0", value: $donToiThieu, format: .number)
@@ -516,17 +557,19 @@ private struct VoucherEditSheet: View {
                         Text("Chỉ cho khách CHƯA TỪNG mua đủ số lượng này — dùng đúng 1 lần.")
                     }
                 }
-                if dieuKien != "UpsizeL" && dieuKien != "ToppingMienPhi" {
+                if dieuKien != "UpsizeL" && dieuKien != "UpsizeXL" && dieuKien != "ToppingMienPhi" && !dieuKienMayChu {
                     Section {
                         Toggle("Chỉ áp dụng khi đơn có Size L", isOn: $yeuCauSizeL)
                     } footer: {
                         Text("Phải chọn Size L mới được giảm.")
                     }
                 }
-                Section("Hạng khách yêu cầu (cộng thêm vào điều kiện trên)") {
-                    Picker("Hạng tối thiểu", selection: $hangToiThieu) {
-                        ForEach(hangOptions, id: \.0) { value, label in
-                            Text(label).tag(value)
+                if !dieuKienMayChu {
+                    Section("Hạng khách yêu cầu (cộng thêm vào điều kiện trên)") {
+                        Picker("Hạng tối thiểu", selection: $hangToiThieu) {
+                            ForEach(hangOptions, id: \.0) { value, label in
+                                Text(label).tag(value)
+                            }
                         }
                     }
                 }
@@ -603,7 +646,7 @@ private struct VoucherEditSheet: View {
                 .controlSize(.large)
                 .disabled(ma.trimmingCharacters(in: .whitespaces).isEmpty
                     || ten.trimmingCharacters(in: .whitespaces).isEmpty
-                    || (loaiGiam == "PhanTram" ? (phanTramGiam <= 0 || phanTramGiam > 100) : soTienGiam <= 0)
+                    || (!khoaMucGiam && (loaiGiam == "PhanTram" ? (phanTramGiam <= 0 || phanTramGiam > 100) : soTienGiam <= 0))
                     || (dieuKien == "DonToiThieu" && donToiThieu <= 0)
                     || (dieuKien == "DonThuN" && soDonApDung < 2)
                     || (dieuKien == "KhungGioThapDiem" && gioBatDau >= gioKetThuc)
@@ -642,15 +685,17 @@ private struct VoucherEditSheet: View {
     private func save() async {
         saving = true
         errorMessage = nil
+        // Mức giảm do máy chủ quyết (khoaMucGiam): gửi lại NGUYÊN giá trị đang có — form không có ô nào để sửa.
+        let giu = khoaMucGiam ? existing : nil
         let req = VoucherRequest(
             ma: ma.trimmingCharacters(in: .whitespaces),
             ten: ten.trimmingCharacters(in: .whitespaces),
             moTa: moTa.trimmingCharacters(in: .whitespaces).isEmpty ? nil : moTa.trimmingCharacters(in: .whitespaces),
-            soTienGiam: soTienGiam,
-            loaiGiam: loaiGiam,
-            phanTramGiam: loaiGiam == "PhanTram" ? phanTramGiam : nil,
-            giamToiDa: loaiGiam == "PhanTram" && giamToiDa > 0 ? giamToiDa : nil,
-            donToiThieu: dieuKien == "DonToiThieu" ? donToiThieu : nil,
+            soTienGiam: giu?.soTienGiam ?? soTienGiam,
+            loaiGiam: giu?.loaiGiam ?? loaiGiam,
+            phanTramGiam: giu != nil ? giu?.phanTramGiam : (loaiGiam == "PhanTram" ? phanTramGiam : nil),
+            giamToiDa: giu != nil ? giu?.giamToiDa : (loaiGiam == "PhanTram" && giamToiDa > 0 ? giamToiDa : nil),
+            donToiThieu: giu != nil ? giu?.donToiThieu : (coNguongDon ? donToiThieu : nil),
             dieuKien: dieuKien,
             soDonApDung: dieuKien == "DonThuN" ? soDonApDung : nil,
             gioBatDau: dieuKien == "KhungGioThapDiem" ? gioBatDau : nil,

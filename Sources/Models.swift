@@ -890,6 +890,19 @@ struct VoucherDto: Codable, Identifiable {
     // hiện tới khi staff thấy label sai ngay trên app).
     var giaiThichDieuKien: String?
     var canhBaoSoLan: String?
+    // Cũng do Backend tính sẵn (VoucherService.NhanGiamChoStaff, 28/12/2026): "-5.000đ", "-10%", "đến -30.000đ" (Voucher Tết
+    // theo bậc), "Theo từng khách"… — trước app tự ghép "-{soTienGiam}đ" nên voucher tiền riêng từng khách hiện "-0đ".
+    var nhanGiam: String?
+    // true = số tiền gán riêng từng khách lúc phát (tích điểm/Top tháng, Mời bạn, trò chơi) — soTienGiam chỉ là 0.
+    var soTienTheoKhach: Bool?
+    // Bậc giảm theo giá trị đơn (Voucher Tết) — đặt trên máy chủ, form chỉ hiện, không sửa. nil = một mức.
+    var bacGiam: [VoucherBacGiamDto]?
+}
+
+/// 1 bậc của voucher giảm theo giá trị đơn: đơn từ donTu thì giảm giam (VoucherBacGiamDto bên Backend).
+struct VoucherBacGiamDto: Codable, Hashable {
+    let donTu: Double
+    let giam: Double
 }
 
 struct VoucherRequest: Encodable {
@@ -1581,11 +1594,6 @@ struct AiModelUsageDto: Decodable, Identifiable {
     let tinhNang: String
     let model: String
     var id: String { tinhNang }
-}
-
-struct ZaloBalanceDto: Decodable {
-    let soDu: Int64
-    let capNhatLucUtc: String
 }
 
 struct AiBalanceDto: Decodable {

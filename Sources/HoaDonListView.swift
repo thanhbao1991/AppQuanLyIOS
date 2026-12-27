@@ -1478,8 +1478,8 @@ private struct KhachGoiSomSheet: View {
     }
 }
 
-/// Ảnh chụp màn hình mới nhất (≤ 15 phút, chưa đọc lần nào) cho "Bắt đơn từ ảnh". Cần quyền Ảnh "Toàn bộ" — app đã xin
-/// sẵn cho dọn ảnh trùng (PhotoHashMatcher); quyền "Ảnh đã chọn" thì trả nil để mở picker.
+/// Ảnh chụp màn hình mới nhất (≤ 15 phút, chưa đọc lần nào) cho "Bắt đơn từ ảnh". Cần quyền Ảnh "Toàn bộ" (tự xin ở
+/// đây); quyền "Ảnh đã chọn" thì trả nil để mở picker.
 enum AnhChupManHinh {
     private static let khoaDaDung = "batDonAnh.anhChupDaDung"
 

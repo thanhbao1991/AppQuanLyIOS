@@ -252,22 +252,6 @@ actor APIClient {
         return env.data
     }
 
-    /// Số dư Zalo OTP (ZBS Account) sau lần gửi OTP gần nhất — tab Menu, dưới số dư AI.
-    func getZaloBalance() async -> ZaloBalanceDto? {
-        let req = makeRequest("/api/dashboard/zalo-balance")
-        let (data, _) = await send(req)
-        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<ZaloBalanceDto>.self, from: data), env.isSuccess else { return nil }
-        return env.data
-    }
-
-    /// Đặt lại số dư Zalo OTP theo số trên trang Zalo (Zalo không có API hỏi số dư).
-    func setZaloBalance(_ soDu: Int64) async -> ZaloBalanceDto? {
-        let req = makeRequest("/api/dashboard/zalo-balance", method: "PUT", body: jsonBody(["soDu": soDu]))
-        let (data, _) = await send(req)
-        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<ZaloBalanceDto>.self, from: data), env.isSuccess else { return nil }
-        return env.data
-    }
-
     /// Công tắc thông minh Tuya/Smart Life (màn Công tắc ở Menu). nil = tải lỗi (message ở getCongTacLoi).
     func getCongTac() async -> (data: [CongTacThietBiDto]?, loi: String?) {
         let req = makeRequest("/api/cong-tac")
@@ -618,32 +602,6 @@ actor APIClient {
             return (nil, "Không đọc được phản hồi từ server.")
         }
         return (env.data, env.isSuccess ? nil : (env.message ?? "Đọc tin nhắn thất bại."))
-    }
-
-    /// Đổi/thêm ảnh món — multipart/form-data field "image", cùng cách dựng body với parseReceipt().
-    /// Backend lưu vào wwwroot/menu-images, trả về URL ảnh mới (data: String) để cập nhật UI ngay
-    /// không cần tải lại cả danh sách.
-    func uploadSanPhamHinhAnh(id: String, imageData: Data, mimeType: String = "image/jpeg") async -> (url: String?, message: String?) {
-        let boundary = "Boundary-\(UUID().uuidString)"
-        var body = Data()
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"image\"; filename=\"menu.jpg\"\r\n".data(using: .utf8)!)
-        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
-        body.append(imageData)
-        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
-
-        var req = URLRequest(url: URL(string: Prefs.apiBase + "/api/SanPham/\(id)/hinh-anh")!)
-        req.httpMethod = "POST"
-        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        if let token = Prefs.token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        req.httpBody = body
-
-        let (data, _) = await send(req)
-        guard let data else { return (nil, "Không có phản hồi từ server.") }
-        guard let env = try? JSONDecoder().decode(ApiEnvelope<String>.self, from: data) else {
-            return (nil, "Không đọc được phản hồi từ server.")
-        }
-        return (env.data, env.isSuccess ? nil : (env.message ?? "Cập nhật ảnh thất bại."))
     }
 
     func bulkCreateChiTieu(_ body: ChiTieuHangNgayBulkCreateRequest) async -> ActionResult {
@@ -1665,13 +1623,6 @@ actor APIClient {
     }
 
     /// Id các món cần tìm ảnh gốc (màn "Tìm ảnh gốc") — server tự bỏ món đã có ảnh gốc. nil = lỗi mạng.
-    func getSanPhamCanAnhGoc() async -> [String]? {
-        let req = makeRequest("/api/SanPham/can-anh-goc")
-        let (data, _) = await send(req)
-        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[String]>.self, from: data), env.isSuccess else { return nil }
-        return (env.data ?? []).map { $0.lowercased() }
-    }
-
     func getSanPhamList(includeNgungBan: Bool = false) async -> [SanPhamDto] {
         await getSanPhamListOrNil(includeNgungBan: includeNgungBan) ?? []
     }
