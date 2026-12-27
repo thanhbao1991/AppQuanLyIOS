@@ -484,6 +484,11 @@ private struct MoreMenuView: View {
                     } label: {
                         MenuLabel("Gemini máy dev", "sparkles")
                     }
+
+                    // Bot voucher Shopee của chủ quán (27/12/2026): gạt là lưu luôn. Chỉ chủ quán thấy, máy chủ cũng chỉ cho Admin.
+                    if Prefs.lastTaiKhoan.lowercased() == "admin" {
+                        BotVoucherRow()
+                    }
                 }
 
                 Section {

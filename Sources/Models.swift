@@ -1212,6 +1212,19 @@ struct GraylistDto: Decodable {
     let khachs: [GraylistKhachDto]
 }
 
+/// Khớp BotVoucherDto (Backend, 27/12/2026) — công tắc bot voucher Shopee chạy trên máy dev. Giờ là giờ VN dạng
+/// "2026-12-27T23:20:05.123" (không múi giờ).
+struct BotVoucherDto: Decodable {
+    let bat: Bool
+    let suaLuc: String?
+    /// Lần cuối bot trên máy dev hỏi máy chủ (bot hỏi mỗi phút).
+    let mayHoiLuc: String?
+    /// Bot hỏi trong 3 phút gần nhất.
+    let mayDangChay: Bool
+    /// Bot báo lỗi (vd không đọc được kênh Telegram). App không hiện nguyên văn — câu do bot soạn không dấu.
+    let loi: String?
+}
+
 struct GraylistKhachDto: Decodable, Identifiable {
     var id: String { khachHangId }
     let khachHangId: String

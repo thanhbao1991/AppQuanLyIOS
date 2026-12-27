@@ -1802,6 +1802,22 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    // Bot voucher Shopee (27/12/2026) — chỉ tài khoản admin, máy chủ trả 403 với tài khoản khác.
+
+    /// nil = tải lỗi.
+    func getBotVoucherOrNil() async -> BotVoucherDto? {
+        let (data, _) = await send(makeRequest("/api/bot-voucher"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<BotVoucherDto>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
+    /// Trả trạng thái mới sau khi lưu; nil = không lưu được.
+    func datBotVoucher(bat: Bool) async -> BotVoucherDto? {
+        let (data, _) = await send(makeRequest("/api/bot-voucher", method: "PUT", body: jsonBody(["bat": bat])))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<BotVoucherDto>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
     // Graylist (25/12/2026) — chỉ tài khoản admin, máy chủ trả 403 với tài khoản khác.
 
     /// nil = tải lỗi, khác với danh sách trống.
