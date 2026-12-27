@@ -336,7 +336,6 @@ private struct MoreMenuView: View {
     @State private var isSwitchingAccount = false
     @State private var switchError: String?
     @State private var moSoSucKhoe = false
-    @State private var moBeMoQua = false
 
     // Chạm tên tài khoản ở Menu là đổi qua tài khoản còn lại (admin ↔ ty), khỏi đăng xuất rồi gõ
     // lại. Mật khẩu lấy từ Keychain (MatKhauDaLuu) — tài khoản đó phải đăng nhập tay trên máy này
@@ -374,12 +373,6 @@ private struct MoreMenuView: View {
                             moSoSucKhoe = true
                         } label: {
                             SKLoiVaoMenu()
-                        }
-                        // Game mở quà cho con gái chủ quán (27/12/2026, thư mục Sources/MoQua) — cũng là mini app tự đứng riêng.
-                        Button {
-                            moBeMoQua = true
-                        } label: {
-                            MQLoiVaoMenu()
                         }
                     }
                 }
@@ -572,9 +565,6 @@ private struct MoreMenuView: View {
             .tint(.brandPrimary)
             .fullScreenCover(isPresented: $moSoSucKhoe) {
                 SKMiniApp()
-            }
-            .fullScreenCover(isPresented: $moBeMoQua) {
-                MQMiniApp()
             }
             .popupHost { host in
                 host
