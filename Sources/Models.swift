@@ -954,8 +954,11 @@ struct ThongBaoMayMucDto: Codable {
 
 struct GamificationConfigDto: Codable {
     var vongQuayPhanThuong: [VongQuayPhanThuongDto]
-    // Luật ship đang chạy, máy chủ ghép sẵn (ShippingFeeHelper.MoTaLuat) — chỉ đọc.
-    var luatShip: String? = nil
+    // Phí ship app khách (28/12/2026) — optional như Mời bạn: backend cũ chưa có thì nil, màn ẩn mục này.
+    var shipPhiMoiDon: Double? = nil
+    var shipSoLyMienPhi: Int? = nil
+    var shipMienPhiMoiDon: Bool? = nil
+    var shipMienPhiDenNgay: String? = nil // "yyyy-MM-dd", miễn phí đến HẾT ngày này
     // Giờ mở/đóng cửa (0-24) — app khách dùng chặn đặt hàng ngoài giờ, GioThapDiemView dùng tính
     // gợi ý khung giờ vắng khách chính xác hơn.
     var gioMoCua: Int

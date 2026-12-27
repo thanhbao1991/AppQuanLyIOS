@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Cấu hình app khách (AppDatHang iOS/Android): giờ mở bán, hotline, điểm danh, Mời bạn, hộp quà may mắn; luật ship chỉ
-/// xem (máy chủ gửi câu tả). GET/PUT api/GamificationConfig. Rà lại theo code 27/12/2026.
+/// Cấu hình app khách (AppDatHang iOS/Android): giờ mở bán, hotline, phí ship, điểm danh, Mời bạn, hộp quà may mắn.
+/// GET/PUT api/GamificationConfig. Rà lại theo code 27/12/2026; phí ship chỉnh được từ 28/12/2026 (LuatShip ở backend).
 struct GamificationConfigView: View {
     @State private var config: GamificationConfigDto?
     @State private var hasLoaded = false
@@ -97,13 +97,21 @@ private struct GamificationConfigForm: View {
                 Text("Khách bấm \"☎ Hỗ trợ\" ở đơn đang xử lý là gọi số này.")
             }
 
-            if let luatShip = config.luatShip, !luatShip.isEmpty {
+            if config.shipPhiMoiDon != nil {
                 Section {
-                    Text(luatShip)
+                    Toggle("Miễn phí mọi đơn", isOn: mienPhiMoiDon)
+                    if config.shipMienPhiMoiDon == true {
+                        DatePicker("Đến hết ngày", selection: mienPhiDenNgay, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+                    }
+                    moneyRow("Phí mỗi đơn", value: Binding(get: { config.shipPhiMoiDon ?? 0 }, set: { config.shipPhiMoiDon = $0 }))
+                    Stepper("Miễn phí từ \(config.shipSoLyMienPhi ?? 2) ly",
+                            value: Binding(get: { config.shipSoLyMienPhi ?? 2 }, set: { config.shipSoLyMienPhi = $0 }), in: 2...20)
                 } header: {
                     Label("Phí ship", systemImage: "bicycle")
                 } footer: {
-                    Text("Chỉ để xem, không chỉnh ở đây.")
+                    Text(config.shipMienPhiMoiDon == true
+                         ? "Đang không thu phí ship đơn nào. Hết ngày trên thì tự thu theo hai mức dưới; khách hạng Bạc trở lên vẫn miễn phí."
+                         : "Khách hạng Bạc trở lên luôn được miễn phí.")
                 }
             }
 
@@ -158,6 +166,20 @@ private struct GamificationConfigForm: View {
             }
         }
         .tint(.brandPrimary)
+    }
+
+    /// Bật lại đợt đã hết hạn (hoặc chưa từng có ngày) → lấy hôm nay, khỏi gửi lên ngày đã qua.
+    private var mienPhiMoiDon: Binding<Bool> {
+        Binding(get: { config.shipMienPhiMoiDon ?? false }, set: { bat in
+            config.shipMienPhiMoiDon = bat
+            let homNay = DateNavFormat.queryDate.string(from: Date())
+            if bat, (config.shipMienPhiDenNgay ?? "") < homNay { config.shipMienPhiDenNgay = homNay }
+        })
+    }
+
+    private var mienPhiDenNgay: Binding<Date> {
+        Binding(get: { config.shipMienPhiDenNgay.flatMap { DateNavFormat.queryDate.date(from: $0) } ?? Date() },
+                set: { config.shipMienPhiDenNgay = DateNavFormat.queryDate.string(from: $0) })
     }
 
     private func moneyRow(_ label: String, value: Binding<Double>, donVi: String = "đ") -> some View {
