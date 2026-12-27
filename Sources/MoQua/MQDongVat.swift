@@ -3,7 +3,7 @@ import Foundation
 // Bé mở quà — mini app trong AppQuanLy (chủ quán 27/12/2026: làm cho con gái chơi, sau này tách app riêng miễn phí cho các bé).
 // Cả thư mục MoQua tự đứng riêng: ảnh (MQAssets), tiếng (Am), bảng tên (MQTen.json), màu — KHÔNG gọi mạng, không thu thập gì,
 // không dùng gì của app quản lý. Tách app thì mang nguyên thư mục đi, lấy MQMiniApp làm màn gốc. Mọi tên bắt đầu bằng MQ.
-// Nguồn: hình vẽ Fluent Emoji (MIT, MQGiayPhepFluentEmoji.txt phải đi kèm); hình thật CC0/phạm vi công cộng; giọng trẻ em
+// Nguồn: hình vẽ Fluent Emoji (MIT, MQGiayPhepFluentEmoji.txt phải đi kèm); hình "giống thật" vẽ bằng Gemini (thay ảnh chụp CC0 kém đều, 27/12); giọng trẻ em
 // Vivibe (điều khoản 3.6 cho đóng gói vào app); nhạc tự tổng hợp. Thêm con/tiếng: D:\Code\scripts\be-mo-qua (README).
 
 /// Tiếng đọc + tiếng của giao diện — đúng 5 thứ tiếng Vivibe có giọng.
@@ -42,8 +42,9 @@ enum MQNgu: String, CaseIterable, Identifiable {
         case .suuTap: ds = ["Sưu tập", "My animals", "ずかん", "Koleksi", "Koleksyon"]
         case .cham: ds = ["Chạm vào hộp quà!", "Tap the gift!", "タッチしてね！", "Sentuh kadonya!", "Pindutin ang regalo!"]
         case .hinhVe: ds = ["Hình vẽ", "Cartoon", "え", "Kartun", "Drowing"]
-        case .hinhThat: ds = ["Hình thật", "Photo", "しゃしん", "Foto", "Litrato"]
+        case .hinhThat: ds = ["Giống thật", "Realistic", "リアル", "Realistis", "Makatotoo"]
         case .giuThoat: ds = ["Giữ để thoát", "Hold to exit", "ながおしで おわる", "Tahan untuk keluar", "Diinan para lumabas"]
+        case .dongHop: ds = ["Đóng hộp quà", "Close the gift", "はこを とじる", "Tutup kado", "Isara ang regalo"]
         case .nhac: ds = ["Nhạc", "Music", "おんがく", "Musik", "Musika"]
         }
         return ds[Self.allCases.firstIndex(of: self) ?? 0]
@@ -62,7 +63,7 @@ enum MQNgu: String, CaseIterable, Identifiable {
 }
 
 enum MQChu {
-    case moQua, doBe, suuTap, cham, hinhVe, hinhThat, giuThoat, nhac
+    case moQua, doBe, suuTap, cham, hinhVe, hinhThat, giuThoat, dongHop, nhac
 }
 
 struct MQDongVat: Decodable, Equatable, Identifiable {

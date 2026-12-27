@@ -58,5 +58,5 @@
 {"id": "bo_rua", "ten": {"vi": "Con bọ rùa", "en": "Ladybug", "ja": "てんとうむし", "id": "Kepik", "tl": "Ladybug"}, "that": true},
 {"id": "kien", "ten": {"vi": "Con kiến", "en": "Ant", "ja": "あり", "id": "Semut", "tl": "Langgam"}, "that": true},
 {"id": "oc_sen", "ten": {"vi": "Con ốc sên", "en": "Snail", "ja": "かたつむり", "id": "Siput", "tl": "Kuhol"}, "that": true},
-{"id": "khung_long", "ten": {"vi": "Con khủng long", "en": "Dinosaur", "ja": "きょうりゅう", "id": "Dinosaurus", "tl": "Dinosauro"}, "that": false}
+{"id": "khung_long", "ten": {"vi": "Con khủng long", "en": "Dinosaur", "ja": "きょうりゅう", "id": "Dinosaurus", "tl": "Dinosauro"}, "that": true}
 ]

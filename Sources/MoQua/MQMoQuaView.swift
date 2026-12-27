@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Tab Mở quà: chạm hộp → nắp bay, con vật nhảy từ trong hộp lên, đọc tên. Vài giây sau hộp tự đóng, lắc chờ lượt mới.
+/// Tab Mở quà: chạm hộp → nắp bay, con vật nhảy từ trong hộp lên, đọc tên. Chạm con vật → đọc lại; chạm hộp → đóng lại, lắc chờ
+/// lượt mới (chủ quán 27/12/2026; trước đó tự đóng sau 5 giây).
 /// Kiểu lắc + bật lò xo bê từ Hộp quà may mắn của AppDatHangIOS (UuDaiView.giftBoxView); hộp mở vẽ lại (Gemini) không xu, tách
 /// 3 lớp nắp / thân / mặt trước để con vật chui từ TRONG hộp ra.
 struct MQMoQuaView: View {
@@ -15,7 +16,7 @@ struct MQMoQuaView: View {
     @State private var daMo = false
     @State private var luot = 0
     @State private var khoaCham = false
-    @State private var henDong: Task<Void, Never>?
+    @State private var nhun = false
 
     var body: some View {
         GeometryReader { geo in
@@ -42,23 +43,19 @@ struct MQMoQuaView: View {
                 MQPhaoGiay(luot: luot)
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .contentShape(Rectangle())
-            .onTapGesture { cham() }
+            .overlay(vungCham(mieng: (geo.size.height + 74 + rong * 1.52) / 2 - rong * 447 / 823 * 0.74))
         }
         .onChange(of: ngu) { n in
             // Đang mở mà đổi cờ: nghe ngay tên con này bằng tiếng vừa chọn.
             guard daMo, let con else { return }
             am.doc(con, n)
-            henDongHop()
         }
-        .onChange(of: that) { _ in if daMo { henDongHop() } }
         .onAppear {
             guard let moSan, con == nil else { return }
             con = moSan
             daMo = true
             luot += 1
         }
-        .onDisappear { henDong?.cancel() }
     }
 
     private func hop(_ rong: CGFloat) -> some View {
@@ -81,7 +78,7 @@ struct MQMoQuaView: View {
             if let con {
                 MQHinh(con: con, that: that, co: rong * 0.76)
                     .shadow(color: Color.black.opacity(0.22), radius: 7, x: 0, y: 4)
-                    .scaleEffect(daMo ? 1 : 0.25, anchor: .bottom)
+                    .scaleEffect(daMo ? (nhun ? 1.1 : 1) : 0.25, anchor: .bottom)
                     .offset(y: daMo ? -caoThan * 0.79 : -caoThan * 0.1)
                     .opacity(daMo ? 1 : 0)
             }
@@ -106,38 +103,53 @@ struct MQMoQuaView: View {
         .accessibilityElement()
         .accessibilityLabel(daMo ? (con?.ten(ngu) ?? "") : ngu.chu(.cham))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { cham() }
+        .accessibilityAction { chamConVat() }
+        .accessibilityAction(named: Text(ngu.chu(daMo ? .dongHop : .cham))) { chamHop() }
     }
 
-    /// Đang đóng → mở quà mới. Đang mở → đọc lại tên và để con vật ở lại thêm một lúc.
-    private func cham() {
+    /// Từ miệng hộp trở lên là con vật, trở xuống là hộp — chia cả màn làm hai cho ngón tay bé dễ trúng.
+    private func vungCham(mieng: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Color.clear.contentShape(Rectangle()).onTapGesture { chamConVat() }.frame(height: max(0, mieng))
+            Color.clear.contentShape(Rectangle()).onTapGesture { chamHop() }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func chamHop() {
         // Bé hay đập liên tục: bỏ qua các lần chạm dồn trong lúc hộp đang bật ra/đóng lại.
         guard !khoaCham else { return }
-        if daMo {
-            khoa(0.8)
-            if let con { am.doc(con, ngu) }
-        } else {
-            guard let moi = tui.boc(that: that) else { return }
-            khoa(1.2)
-            con = moi
-            kho.them(moi)
-            luot += 1
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            am.keu(.mo)
-            am.doc(moi, ngu, tre: 0.55)
-            withAnimation(.interpolatingSpring(stiffness: 170, damping: 12)) { daMo = true }
-        }
-        henDongHop()
+        if daMo { dong() } else { mo() }
     }
 
-    private func henDongHop() {
-        henDong?.cancel()
-        henDong = Task {
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            guard !Task.isCancelled else { return }
-            khoa(0.45)
-            withAnimation(.easeInOut(duration: 0.4)) { daMo = false }
+    private func chamConVat() {
+        guard daMo else { return chamHop() }
+        guard !khoaCham, let con else { return }
+        khoa(0.6)
+        am.doc(con, ngu)
+        withAnimation(.easeOut(duration: 0.12)) { nhun = true }
+        Task {
+            try? await Task.sleep(nanoseconds: 130_000_000)
+            withAnimation(.interpolatingSpring(stiffness: 220, damping: 8)) { nhun = false }
         }
+    }
+
+    private func mo() {
+        guard let moi = tui.boc(that: that) else { return }
+        // Khoá đủ lâu để bé nghe trọn tên rồi mới đóng được hộp.
+        khoa(1.7)
+        con = moi
+        kho.them(moi)
+        luot += 1
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        am.keu(.mo)
+        am.doc(moi, ngu, tre: 0.55)
+        withAnimation(.interpolatingSpring(stiffness: 170, damping: 12)) { daMo = true }
+    }
+
+    private func dong() {
+        khoa(0.45)
+        withAnimation(.easeInOut(duration: 0.35)) { daMo = false }
     }
 
     private func khoa(_ giay: Double) {
