@@ -138,6 +138,7 @@ struct MainTabView: View {
                onDismiss: xongDuyetAnh) { anh in
             DuyetAnhMenuSheet(anh: anh, model: duyetAnh)
         }
+        .modifier(HoiNgayNghiModifier())
     }
 
     /// Kê + Việc phải duyệt xong mới vào (user 22/11/2026: bỏ "Duyệt sau"; Chi bỏ cổng cùng ngày); mỗi lần duyệt mở khoá 60 phút (90 → 60 ngày 20/12/2026 để duyệt nhanh hơn).

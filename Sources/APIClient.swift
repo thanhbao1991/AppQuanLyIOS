@@ -1366,6 +1366,19 @@ actor APIClient {
         return env.data
     }
 
+    /// nil = không còn ngày nào cần hỏi (hoặc tải lỗi).
+    func getCauHoiNgayNghi() async -> CauHoiNgayNghiDto? {
+        let (data, _) = await send(makeRequest("/api/ngay-nghi/cau-hoi"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<CauHoiNgayNghiDto>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
+    /// `nguoiNghiIds` rỗng = không có ai nghỉ.
+    func traLoiNgayNghi(ngay: String, nguoiNghiIds: [String]) async -> ActionResult {
+        struct Body: Encodable { let ngay: String; let nguoiNghiIds: [String] }
+        return await executeAction(makeRequest("/api/ngay-nghi", method: "POST", body: jsonBody(Body(ngay: ngay, nguoiNghiIds: nguoiNghiIds))))
+    }
+
     func getLuongShipperThang(ten: String, thang: Int, nam: Int) async -> LuongShipperDto? {
         let tenEncoded = ten.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ten
         let req = makeRequest("/api/ThongKe/luong-shipper-thang?ten=\(tenEncoded)&thang=\(thang)&nam=\(nam)")

@@ -1100,6 +1100,17 @@ struct LuongShipperDto: Decodable {
     let coUng: Bool?
     /// "TheoDoanhThu" | "CoDinh" | nil (server cũ chưa có) — lấy từ tài khoản của người đó.
     let kieuLuong: String?
+    /// Thưởng làm đủ tháng, không nghỉ ngày nào (28/12/2026) — máy chủ tính sẵn, app chỉ cộng vào kết quả.
+    let thuongDuThang: Double?
+    /// Lý do hiện dưới dòng thưởng ("Nghỉ 2 ngày (5/1, 12/1)"); nil = tháng này không có dòng thưởng.
+    let ghiChuDuThang: String?
+}
+
+/// GET /api/ngay-nghi/cau-hoi — xem HoiNgayNghiView. `ngay` gửi trả nguyên văn khi trả lời.
+struct CauHoiNgayNghiDto: Decodable {
+    let ngay: String
+    let cauHoi: String
+    let nhanViens: [NhanVienGiaoDto]
 }
 
 /// Người giao hàng = tài khoản có DiGiao (GET /api/TaiKhoan/nhan-vien-giao, 03/12/2026). Có kieuLuong thì có thẻ

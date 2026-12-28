@@ -54,8 +54,9 @@ struct TinhLuongView: View {
 
     private var ketQua: Double? {
         guard let luong else { return nil }
-        if isNha { return luongHienTai - (luong.chiUng + luong.chiXang) }
-        return luong.doanhThuShip * tiLe - (luongHienTai + luong.chiUng + luong.chiXang)
+        let thuong = luong.thuongDuThang ?? 0
+        if isNha { return luongHienTai + thuong - (luong.chiUng + luong.chiXang) }
+        return luong.doanhThuShip * tiLe - (luongHienTai + thuong + luong.chiUng + luong.chiXang)
     }
 
     private var tieuDeThang: String {
@@ -94,6 +95,9 @@ struct TinhLuongView: View {
                     AmountRow(label: "Ứng \(shipperTen)", value: luong?.chiUng ?? 0)
                 }
                 AmountRow(label: "Chi xăng \(shipperTen)", value: luong?.chiXang ?? 0)
+                if let ghiChu = luong?.ghiChuDuThang {
+                    AmountRow(label: "Thưởng đủ tháng", sub: ghiChu, value: luong?.thuongDuThang ?? 0)
+                }
                 Divider()
                 if moCaiDat {
                     caiDat
@@ -145,8 +149,8 @@ struct TinhLuongView: View {
             Text("đ").foregroundColor(.textMuted)
         }
         Text(isNha
-             ? "Kết quả = Lương hiện tại − (Ứng \(shipperTen) + Chi xăng)"
-             : "Kết quả = Đơn ship × tỉ lệ − (Lương hiện tại + Ứng \(shipperTen) + Chi xăng)")
+             ? "Kết quả = Lương hiện tại + Thưởng đủ tháng − (Ứng \(shipperTen) + Chi xăng)"
+             : "Kết quả = Đơn ship × tỉ lệ − (Lương hiện tại + Thưởng đủ tháng + Ứng \(shipperTen) + Chi xăng)")
             .font(.caption2).foregroundColor(.textMuted)
     }
 
