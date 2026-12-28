@@ -8,8 +8,8 @@ enum MoiCaiApp {
         /// Khách nhắn Page quán — chủ quán trả lời bằng Meta Business Suite.
         case businessSuite
         case messenger
-        /// SĐT của đơn — có thì mở thẳng chat với số đó, nil/không phải số di động thì chỉ mở app Zalo.
-        case zalo(sdt: String?)
+        /// Chỉ mở app Zalo (màn chính) — người dùng tự chọn khách rồi dán poster.
+        case zalo
     }
 
     /// Báo backend khách của đơn đã được mời — push "đang giao" sau đó ghi "(đã mời dd/MM)".
@@ -22,12 +22,10 @@ enum MoiCaiApp {
         case .messenger:
             // Không mở thẳng được chat của khách: Messenger không nhận mã nào Facebook cấp cho Page.
             mo("https://www.messenger.com/t/", duPhong: "fb-messenger://")
-        case .zalo(let sdt):
-            if let so = soZalo(sdt) {
-                mo("https://zalo.me/\(so)", duPhong: "zalo://")
-            } else if let zalo = URL(string: "zalo://") {
-                UIApplication.shared.open(zalo)
-            }
+        case .zalo:
+            // Chủ quán 28/12/2026: "mở zalo ko mở đến tin nhắn cá nhân". Mở thẳng chat bằng zalo.me/<SĐT> hay ra trang Zalo
+            // "Trang này không tìm thấy hoặc không hợp lệ" (khách không cho người lạ tìm qua số điện thoại) — đừng dựng lại.
+            if let zalo = URL(string: "zalo://") { UIApplication.shared.open(zalo) }
         }
         // App xuống nền ngay khi app kia mở — xin thêm vài giây để request đi xong.
         let nen = UIApplication.shared.beginBackgroundTask(withName: "da-moi-app")
@@ -36,13 +34,6 @@ enum MoiCaiApp {
             await PosterMoiApp.taiBanMoi()
             UIApplication.shared.endBackgroundTask(nen)
         }
-    }
-
-    /// "0901.234.567" / "+84 901 234 567" → "0901234567"; nil nếu không phải số di động VN 10 số.
-    nonisolated static func soZalo(_ sdt: String?) -> String? {
-        var so = (sdt ?? "").filter { $0.isASCII && $0.isNumber }
-        if so.hasPrefix("84"), so.count == 11 { so = "0" + so.dropFirst(2) }
-        return so.count == 10 && so.hasPrefix("0") ? so : nil
     }
 
     /// Chạm push "đang giao" (chủ quán 25/12/2026 chọn: hiện 3 nút Business Suite / Messenger / Zalo). Trình bày bằng UIKit từ màn trên cùng vì lúc
@@ -106,7 +97,6 @@ private struct MoiCaiAppChonKenhView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var don: HoaDonDetailDto?
-    @State private var dangTai = true
 
     var body: some View {
         VStack(spacing: 12) {
@@ -115,9 +105,7 @@ private struct MoiCaiAppChonKenhView: View {
             Text(don?.soDienThoaiText ?? " ").font(.subheadline).foregroundColor(.textMuted)
             nut("Meta Business Suite", icon: "briefcase.fill", mau: Color(red: 0.11, green: 0.17, blue: 0.2), kenh: .businessSuite)
             nut("Messenger", icon: "message.fill", mau: Color(red: 0, green: 0.52, blue: 1), kenh: .messenger)
-            nut("Zalo", icon: "phone.bubble.left.fill", mau: Color(red: 0, green: 0.41, blue: 0.85), kenh: .zalo(sdt: don?.soDienThoaiText))
-                .disabled(dangTai) // chưa có SĐT thì chưa mở đúng chat được
-                .opacity(dangTai ? 0.5 : 1)
+            nut("Zalo", icon: "phone.bubble.left.fill", mau: Color(red: 0, green: 0.41, blue: 0.85), kenh: .zalo)
             Text("Bấm là copy sẵn poster, qua đó dán rồi gửi.").font(.footnote).foregroundColor(.textMuted)
         }
         .padding(20)
@@ -125,7 +113,6 @@ private struct MoiCaiAppChonKenhView: View {
         .task {
             async let poster: Void = PosterMoiApp.taiBanMoi()
             don = await APIClient.shared.getHoaDonDetail(hoaDonId)
-            dangTai = false
             await poster
         }
     }
