@@ -150,6 +150,20 @@ struct KhachHangXuAppDto: Decodable {
     var coTaiKhoanApp: Bool? = nil
     /// Từ 01/01/2027 (chủ quán 22/12/2026): số tiền voucher tháng nhân viên áp hộ được (0 = không có/đã dùng/khách có app).
     var voucherThang: Double? = nil
+    /// Câu hỏi khi đơn nhỏ hơn voucherThang (phần dư mất, chủ quán 28/12/2026). nil = không hỏi.
+    var canhBaoDu: VoucherCanhBaoDuDto? = nil
+}
+
+/// Câu chữ do backend gửi (VoucherCanhBaoDu.cs) — sửa ở máy chủ, không build lại app. {ten} = tên khách, {tien} = phần dư.
+struct VoucherCanhBaoDuDto: Decodable {
+    let tieuDe: String
+    let noiDung: String
+    let nutDeDanh: String
+    let nutVanDung: String
+
+    func cau(ten: String, tien: String) -> String {
+        "\(tieuDe) \(noiDung)".replacingOccurrences(of: "{ten}", with: ten).replacingOccurrences(of: "{tien}", with: tien)
+    }
 }
 
 struct HoaDonPaymentBriefDto: Decodable, Identifiable {
