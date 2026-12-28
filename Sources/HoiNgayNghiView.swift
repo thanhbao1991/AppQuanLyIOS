@@ -40,6 +40,7 @@ struct HoiNgayNghiModifier: ViewModifier {
                         if chon { daChon.remove(nv.id) } else { daChon.insert(nv.id) }
                     } label: {
                         HStack {
+                            ShipperAvatarView(name: nv.ten, size: 34)
                             Text(nv.ten).font(.body.weight(.medium)).foregroundColor(.primary)
                             Spacer()
                             Image(systemName: chon ? "checkmark.circle.fill" : "circle")
