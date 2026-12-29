@@ -72,11 +72,24 @@ private struct GamificationConfigForm: View {
     let errorMessage: String?
     let savedMessage: String?
 
+    // Giờ mở/đóng tính bằng phút trong ngày, chỉnh từng 15 phút (30/12/2026).
+    private var phutMo: Binding<Int> {
+        Binding(get: { config.gioMoCua * 60 + (config.phutMoCua ?? 0) },
+                set: { config.gioMoCua = $0 / 60; config.phutMoCua = $0 % 60 })
+    }
+    private var phutDong: Binding<Int> {
+        Binding(get: { config.gioDongCua * 60 + (config.phutDongCua ?? 0) },
+                set: { config.gioDongCua = $0 / 60; config.phutDongCua = $0 % 60 })
+    }
+    private func chuGio(_ phut: Int) -> String {
+        phut % 60 == 0 ? "\(phut / 60)h" : String(format: "%dh%02d", phut / 60, phut % 60)
+    }
+
     var body: some View {
         Form {
             Section {
-                Stepper("Mở cửa: \(config.gioMoCua)h", value: $config.gioMoCua, in: 0...23)
-                Stepper("Đóng cửa: \(config.gioDongCua)h", value: $config.gioDongCua, in: (config.gioMoCua + 1)...24)
+                Stepper("Mở cửa: \(chuGio(phutMo.wrappedValue))", value: phutMo, in: 0...(phutDong.wrappedValue - 15), step: 15)
+                Stepper("Đóng cửa: \(chuGio(phutDong.wrappedValue))", value: phutDong, in: (phutMo.wrappedValue + 15)...1440, step: 15)
             } header: {
                 Label("Giờ mở bán", systemImage: "clock")
             } footer: {

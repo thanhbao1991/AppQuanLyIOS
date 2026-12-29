@@ -990,6 +990,8 @@ struct GamificationConfigDto: Codable {
     // gợi ý khung giờ vắng khách chính xác hơn.
     var gioMoCua: Int
     var gioDongCua: Int
+    var phutMoCua: Int? = nil
+    var phutDongCua: Int? = nil
     // Điểm danh nhận Xu (chu kỳ 7 ngày) — ngày 1-6 giống nhau, ngày 7 thưởng đậm hơn.
     var diemDanhThuongThuong: Double
     var diemDanhThuongNgay7: Double
