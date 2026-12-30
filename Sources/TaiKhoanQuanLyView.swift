@@ -12,6 +12,10 @@ final class TaiKhoanQuanLyStore: ObservableObject {
     @Published private(set) var matKhauDeDoan: Set<String>? = nil
     @Published private(set) var daTai = false
     @Published private(set) var taiLoi = false
+    /// Bản app nhân viên (30/12/2026): mới nhất + mức đang bắt; nil = không phải admin / backend cũ.
+    @Published private(set) var phienBanNV: TrangThaiPhienBanNhanVienDto? = nil
+
+    nonisolated static let bundleNhanVien = "com.denncoffee.appnhanvien"
 
     func taiLai() async {
         async let dsTaiKhoan = APIClient.shared.getTaiKhoanOrNil()
@@ -23,7 +27,33 @@ final class TaiKhoanQuanLyStore: ObservableObject {
         taiLoi = tk == nil || ph == nil
         daTai = true
         // Máy chủ thử BCrypt từng tài khoản (~1 giây) — danh sách hiện trước, cảnh báo hiện sau.
-        if laAdmin { matKhauDeDoan = await APIClient.shared.getMatKhauDeDoanOrNil() }
+        if laAdmin {
+            async let pb = APIClient.shared.getPhienBanNhanVienOrNil()
+            async let mk = APIClient.shared.getMatKhauDeDoanOrNil()
+            phienBanNV = await pb
+            matKhauDeDoan = await mk
+        }
+    }
+
+    /// Máy chạy app nhân viên bản cũ: chưa báo số bản (bản trước 30/12/2026) hoặc thấp hơn bản mới nhất.
+    func laBanCu(_ p: PhienDangNhapDto) -> Bool {
+        guard p.maUngDung == Self.bundleNhanVien else { return false }
+        guard let ban = p.banApp else { return true }
+        guard let moi = phienBanNV?.moiNhat else { return false }
+        return ban < moi
+    }
+
+    var soMayBanCu: Int { phiens.filter(laBanCu).count }
+
+    /// Máy app nhân viên đã báo số bản mà thấp hơn `ban` — bị chặn ngay nếu bắt cập nhật lên `ban`.
+    func soMayDuoi(_ ban: Int) -> Int {
+        phiens.filter { $0.maUngDung == Self.bundleNhanVien && ($0.banApp ?? Int.max) < ban }.count
+    }
+
+    func datToiThieu(_ ban: Int?) async -> ActionResult {
+        let kq = await APIClient.shared.datToiThieuPhienBanNhanVien(ban)
+        await taiLai()
+        return kq
     }
 
     /// Tài khoản của máy này: theo phiên "thiết bị này" (chắc chắn), chưa có thì theo lần đăng nhập gần nhất.
@@ -132,6 +162,9 @@ enum GioPhien {
 
 struct TaiKhoanQuanLyView: View {
     @StateObject private var store = TaiKhoanQuanLyStore()
+    @State private var hoiBatBan: Int?
+    @State private var dangDat = false
+    @State private var thongBaoBan: String?
 
     var body: some View {
         Group {
@@ -154,13 +187,17 @@ struct TaiKhoanQuanLyView: View {
                         ThongKeLoadErrorBanner(text: "Chưa tải được đủ thông tin") { Task { await store.taiLai() } }
                             .listRowSeparator(.hidden)
                     }
+                    if store.laAdmin, let pb = store.phienBanNV {
+                        phienBanSection(pb)
+                    }
                     Section {
                         ForEach(store.hienThi) { tk in
                             NavigationLink {
                                 TaiKhoanChiTietView(store: store, taiKhoanId: tk.id)
                             } label: {
                                 TaiKhoanRow(taiKhoan: tk, soMay: store.phien(cua: tk).count,
-                                            laMayNay: store.laMayNay(tk), deDoan: store.deDoan(tk) == true)
+                                            laMayNay: store.laMayNay(tk), deDoan: store.deDoan(tk) == true,
+                                            banCu: store.phien(cua: tk).contains(where: store.laBanCu))
                             }
                         }
                     } footer: {
@@ -181,6 +218,67 @@ struct TaiKhoanQuanLyView: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task { await store.taiLai() }
+        .popupHost { host in
+            host
+                .confirmationDialog(hoiBatBan.map { "Bắt cập nhật lên bản \($0)?" } ?? "",
+                                    isPresented: Binding(get: { hoiBatBan != nil }, set: { if !$0 { hoiBatBan = nil } }),
+                                    titleVisibility: .visible, presenting: hoiBatBan) { ban in
+                    Button("Bắt cập nhật") { Task { await datToiThieu(ban) } }
+                    Button("Huỷ", role: .cancel) {}
+                } message: { ban in
+                    let n = store.soMayDuoi(ban)
+                    Text((n > 0 ? "\(n) máy đang dùng bản thấp hơn sẽ bị chặn ngay khi mở app" : "Máy nào dùng bản thấp hơn sẽ bị chặn khi mở app")
+                         + ", tới khi vào TestFlight cập nhật.")
+                }
+                .alert("App nhân viên", isPresented: Binding(get: { thongBaoBan != nil }, set: { if !$0 { thongBaoBan = nil } })) {
+                    Button("OK") { thongBaoBan = nil }
+                } message: {
+                    Text(thongBaoBan ?? "")
+                }
+        }
+    }
+
+    private func phienBanSection(_ pb: TrangThaiPhienBanNhanVienDto) -> some View {
+        let soCu = store.soMayBanCu
+        return Section {
+            LabeledContent("Bản mới nhất", value: pb.moiNhat.map { "\($0)" } ?? "Chưa có máy báo")
+            LabeledContent("Máy dùng bản cũ") {
+                Text(soCu == 0 ? "Không có" : "\(soCu) máy")
+                    .foregroundStyle(soCu > 0 ? Color.orange : Color.secondary)
+            }
+            LabeledContent("Bắt cập nhật", value: pb.toiThieu.map { "Đang bắt từ bản \($0)" } ?? "Không bắt")
+            if let moi = pb.moiNhat, (pb.toiThieu ?? 0) < moi {
+                Button {
+                    hoiBatBan = moi
+                } label: {
+                    HStack {
+                        Label("Bắt cập nhật lên bản \(moi)", systemImage: "arrow.down.app")
+                        Spacer()
+                        if dangDat { ProgressView() }
+                    }
+                }
+                .disabled(dangDat)
+            }
+            if pb.toiThieu != nil {
+                Button(role: .destructive) {
+                    Task { await datToiThieu(nil) }
+                } label: {
+                    Text("Bỏ bắt cập nhật")
+                }
+                .disabled(dangDat)
+            }
+        } header: {
+            Text("App nhân viên")
+        } footer: {
+            Text("Bắt cập nhật: máy dùng bản thấp hơn hiện màn \"Cần cập nhật\", phải vào TestFlight cập nhật mới dùng tiếp. Máy ghi \"bản cũ\" không có số là bản trước 30/12, chưa chặn được: nhắc nhân viên tự cập nhật một lần.")
+        }
+    }
+
+    private func datToiThieu(_ ban: Int?) async {
+        dangDat = true
+        let kq = await store.datToiThieu(ban)
+        dangDat = false
+        if !kq.success { thongBaoBan = kq.message ?? "Chưa lưu được, thử lại sau." }
     }
 }
 
@@ -274,12 +372,12 @@ struct TaiKhoanChiTietView: View {
                 }
                 ForEach(phiens) { p in
                     if p.laThietBiHienTai {
-                        PhienRow(phien: p)
+                        PhienRow(phien: p, banCu: store.laBanCu(p))
                     } else {
                         Button {
                             ngatPhien = p
                         } label: {
-                            PhienRow(phien: p)
+                            PhienRow(phien: p, banCu: store.laBanCu(p))
                         }
                         .buttonStyle(.plain)
                         .swipeActions(edge: .trailing) {
@@ -352,6 +450,7 @@ private struct TaiKhoanRow: View {
     let soMay: Int
     let laMayNay: Bool
     let deDoan: Bool
+    let banCu: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -369,6 +468,11 @@ private struct TaiKhoanRow: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.orange)
                 }
+                if banCu {
+                    Label("App nhân viên bản cũ", systemImage: "arrow.down.app")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.orange)
+                }
             }
             Spacer(minLength: 8)
             Text(soMay == 0 ? "Chưa đăng nhập" : "\(soMay) máy")
@@ -381,6 +485,14 @@ private struct TaiKhoanRow: View {
 
 private struct PhienRow: View {
     let phien: PhienDangNhapDto
+    var banCu: Bool = false
+
+    /// "App Nhân viên · bản 85" / "· bản cũ"; nil = không phải app nhân viên.
+    private var dongBan: String? {
+        guard phien.maUngDung == TaiKhoanQuanLyStore.bundleNhanVien else { return nil }
+        if let b = phien.banApp { return "App Nhân viên · bản \(b)" + (banCu ? " (cũ)" : "") }
+        return "App Nhân viên · bản cũ"
+    }
 
     static func ten(_ p: PhienDangNhapDto) -> String {
         if let t = p.thietBi, !t.isEmpty { return t }
@@ -426,6 +538,11 @@ private struct PhienRow: View {
                     if phien.laThietBiHienTai { NhanMayNay() }
                 }
                 Text(dongHoatDong).font(.caption).foregroundStyle(.secondary)
+                if let dongBan {
+                    Text(dongBan)
+                        .font(.caption.weight(banCu ? .semibold : .regular))
+                        .foregroundStyle(banCu ? Color.orange : Color.secondary)
+                }
                 Text("Đăng nhập \(GioPhien.gio(phien.ngayTao))").font(.caption2).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)

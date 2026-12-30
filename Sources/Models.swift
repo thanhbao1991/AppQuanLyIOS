@@ -51,6 +51,16 @@ struct PhienDangNhapDto: Decodable, Identifiable {
     let taiKhoanId: String?
     /// UTC — lần cuối máy làm mới đăng nhập (≈ lần cuối dùng app, lệch tối đa ~1 giờ). Backend cũ không có.
     let lanCuoiHoatDong: String?
+    /// Số bản app nhân viên máy đó tự báo (30/12/2026); nil = chưa báo (bản cũ, hoặc không phải app nhân viên).
+    var banApp: Int? = nil
+    /// Bundle id app của phiên — "com.denncoffee.appnhanvien" = app nhân viên; nil = AppQuanLy/Desktop/Android.
+    var maUngDung: String? = nil
+}
+
+/// GET /api/nhan-vien-app/quan-ly (chỉ chủ quán): bản app nhân viên mới nhất máy chủ từng thấy + mức đang bắt cập nhật.
+struct TrangThaiPhienBanNhanVienDto: Decodable {
+    let moiNhat: Int?
+    let toiThieu: Int?
 }
 
 // ---- Hoá đơn ----

@@ -374,6 +374,21 @@ actor APIClient {
 
     /// Màn Quản lý tài khoản: id (chữ thường) các tài khoản còn mật khẩu dễ đoán. CHỈ Admin; nil = không biết (lỗi mạng,
     /// không phải admin, backend chưa có) → màn hình không hiện trạng thái mật khẩu.
+    /// Bản app nhân viên (30/12/2026) — chỉ Admin (khác → 403 → nil).
+    func getPhienBanNhanVienOrNil() async -> TrangThaiPhienBanNhanVienDto? {
+        let (data, http) = await send(makeRequest("/api/nhan-vien-app/quan-ly"))
+        guard http?.statusCode == 200, let data,
+              let env = try? JSONDecoder().decode(ApiEnvelope<TrangThaiPhienBanNhanVienDto>.self, from: data), env.isSuccess else { return nil }
+        return env.data
+    }
+
+    /// Bắt app nhân viên cập nhật: máy dưới bản `toiThieu` bị chặn tới khi cập nhật; nil = bỏ bắt.
+    func datToiThieuPhienBanNhanVien(_ toiThieu: Int?) async -> ActionResult {
+        let req = makeRequest("/api/nhan-vien-app/quan-ly/toi-thieu", method: "PUT",
+                              body: jsonBody(["toiThieu": toiThieu]))
+        return await executeAction(req)
+    }
+
     func getMatKhauDeDoanOrNil() async -> Set<String>? {
         let (data, http) = await send(makeRequest("/api/TaiKhoan/mat-khau-de-doan"))
         guard http?.statusCode == 200, let data,
