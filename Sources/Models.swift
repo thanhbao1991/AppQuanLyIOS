@@ -971,6 +971,14 @@ struct CauHinhThongBaoNhanVienDto: Codable {
     var tao: Bool
     var sua: Bool
     var xoa: Bool
+    /// Chỉ đọc (30/12/2026): true = bộ riêng của người đang chọn; false = người đó đang theo bộ chung ("Khác").
+    var rieng: Bool?
+}
+
+/// GET api/cau-hinh/thong-bao-nhan-vien/tai-khoan — nhân viên đang được đăng nhập, để chỉnh thông báo từng người.
+struct TaiKhoanThongBaoNhanVienDto: Codable, Hashable {
+    let tenDangNhap: String
+    let ten: String
 }
 
 /// GET api/thong-bao-may — các loại push của máy này, nhóm + chữ do backend trả.

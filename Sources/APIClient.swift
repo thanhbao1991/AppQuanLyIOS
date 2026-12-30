@@ -1243,15 +1243,30 @@ actor APIClient {
         return await executeAction(req)
     }
 
-    func getCauHinhThongBaoNhanVien() async -> CauHinhThongBaoNhanVienDto? {
-        let (data, _) = await send(makeRequest("/api/cau-hinh/thong-bao-nhan-vien"))
+    /// taiKhoan nil = bộ chung; có tên = bộ riêng người đó (chưa có thì máy chủ trả bộ chung, rieng = false).
+    private func duongCauHinhThongBaoNhanVien(_ taiKhoan: String?) -> String {
+        guard let taiKhoan, let enc = taiKhoan.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else {
+            return "/api/cau-hinh/thong-bao-nhan-vien"
+        }
+        return "/api/cau-hinh/thong-bao-nhan-vien?taiKhoan=\(enc)"
+    }
+
+    func getCauHinhThongBaoNhanVien(taiKhoan: String? = nil) async -> CauHinhThongBaoNhanVienDto? {
+        let (data, _) = await send(makeRequest(duongCauHinhThongBaoNhanVien(taiKhoan)))
         guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<CauHinhThongBaoNhanVienDto>.self, from: data), env.isSuccess else { return nil }
         return env.data
     }
 
-    func saveCauHinhThongBaoNhanVien(_ dto: CauHinhThongBaoNhanVienDto) async -> ActionResult {
-        let req = makeRequest("/api/cau-hinh/thong-bao-nhan-vien", method: "PUT", body: jsonBody(dto))
+    func saveCauHinhThongBaoNhanVien(_ dto: CauHinhThongBaoNhanVienDto, taiKhoan: String? = nil) async -> ActionResult {
+        let req = makeRequest(duongCauHinhThongBaoNhanVien(taiKhoan), method: "PUT", body: jsonBody(dto))
         return await executeAction(req)
+    }
+
+    /// nil = tải lỗi.
+    func getTaiKhoanThongBaoNhanVien() async -> [TaiKhoanThongBaoNhanVienDto]? {
+        let (data, _) = await send(makeRequest("/api/cau-hinh/thong-bao-nhan-vien/tai-khoan"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[TaiKhoanThongBaoNhanVienDto]>.self, from: data), env.isSuccess else { return nil }
+        return env.data
     }
 
     /// Cài đặt thông báo của máy đang dùng (phiên hiện tại).
