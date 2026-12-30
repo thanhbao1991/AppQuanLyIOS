@@ -1360,6 +1360,8 @@ struct KhachHangGoiSomDto: Decodable, Identifiable {
     let tenSanPham: String
     let tenBienThe: String
     let laKhachMoi: Bool
+    /// Ảnh khách hoặc hình con vật — máy chủ chọn (ConVatKhach); máy chủ bản cũ chưa gửi thì nil.
+    var anh: String? = nil
     var id: String { khachHangId }
 }
 

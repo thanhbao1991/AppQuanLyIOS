@@ -460,14 +460,48 @@ struct ShipperAvatarView: View {
         .clipShape(Circle())
     }
 
-    private var chuCai: some View {
-        let idx = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff } % Self.mau.count
+    private var chuCai: some View { Self.chuCai(name, size: size) }
+
+    static func chuCai(_ name: String, size: CGFloat) -> some View {
+        let idx = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff } % mau.count
         return ZStack {
-            Self.mau[idx]
+            mau[idx]
             Text(String(name.prefix(1)).uppercased())
                 .font(.system(size: size * 0.45, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
         }
+    }
+}
+
+/// Ảnh tròn trước tên khách (31/12/2026, chủ quán: "dễ nhận ra khách hơn so với việc phải đọc tên"). Ảnh thật của khách
+/// hay hình con vật do máy chủ chọn; chưa tải được thì chữ cái đầu trên nền màu.
+struct KhachAvatarView: View {
+    let ten: String
+    let anh: String?
+    var size: CGFloat = 40
+    /// AsyncImage trong List hay bị huỷ tải khi cuộn rồi kẹt ở trạng thái lỗi → đổi id để tải lại, tối đa 2 lần.
+    @State private var lanThu = 0
+
+    var body: some View {
+        Group {
+            if let anh, let url = URL(string: anh) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let img): img.resizable().scaledToFill()
+                    case .failure:
+                        ShipperAvatarView.chuCai(ten, size: size)
+                            .onAppear { if lanThu < 2 { lanThu += 1 } }
+                    default: ShipperAvatarView.chuCai(ten, size: size)
+                    }
+                }
+                .id(lanThu)
+            } else {
+                ShipperAvatarView.chuCai(ten, size: size)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
 }
 
@@ -1461,7 +1495,8 @@ private struct KhachGoiSomSheet: View {
         Button {
             onPick(item.khachHangId, item.tenSanPham, item.tenBienThe)
         } label: {
-            HStack {
+            HStack(spacing: 12) {
+                KhachAvatarView(ten: item.ten, anh: item.anh)
                 Text(item.ten).font(.subheadline.bold())
                 Spacer()
                 Text(monText(item)).font(.caption).foregroundColor(.textMuted).lineLimit(1)
