@@ -1498,6 +1498,8 @@ private struct KhachGoiSomSheet: View {
             HStack(spacing: 12) {
                 KhachAvatarView(ten: item.ten, anh: item.anh)
                 Text(item.ten).font(.subheadline.bold())
+                    // không ghim thì đường kẻ bám chữ cái tạm của ảnh đang tải → mỗi dòng dài ngắn khác nhau
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Spacer()
                 Text(monText(item)).font(.caption).foregroundColor(.textMuted).lineLimit(1)
             }
