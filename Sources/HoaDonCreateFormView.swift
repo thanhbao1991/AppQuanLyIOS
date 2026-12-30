@@ -95,6 +95,8 @@ struct HoaDonCreateFormView: View {
     /// — khoá nút "Tạo đơn" trong lúc này, tránh bấm lưu quá nhanh trước khi selectedKhach kịp gán
     /// (đơn App tạo ra thiếu KhachHangId, xem incident 7/9).
     @State private var applyingPresets = true
+    /// .task có lúc chạy lại (xem loadCatalog) — món "Đơn 7h" chỉ được thêm 1 lần.
+    @State private var daThemMonDon7h = false
 
     private struct PickerTarget: Identifiable {
         let itemId: String?  // nil = thêm mới, có giá trị = sửa món có DraftChiTiet.id này
@@ -204,6 +206,7 @@ struct HoaDonCreateFormView: View {
             await applyPresets()
             applyingPresets = false
             await catalog
+            themMonDon7h()
             if selectedKhach == nil && (phanLoai == "Mh" || phanLoai == "Ship") {
                 khachSearchFocused = true
             }
@@ -746,9 +749,6 @@ struct HoaDonCreateFormView: View {
             // Khách do hệ thống tự nhận (SĐT/QR/liên kết Page) — nhân viên chưa xác nhận → KHÔNG học alias.
             selectKhach(kh, hocAlias: false)
         }
-        if let presetTenSanPham, !presetTenSanPham.isEmpty {
-            quickAddFavorite(KhachHangFavoriteItemDto(tenSanPham: presetTenSanPham, tenBienThe: presetTenBienThe ?? ""))
-        }
         if !presetItems.isEmpty {
             items = presetItems
             recalcGiamGia()
@@ -774,6 +774,17 @@ struct HoaDonCreateFormView: View {
             }
             if let presetSdt, !presetSdt.isEmpty { sdt = presetSdt }
             if let presetDiaChi, !presetDiaChi.isEmpty { diaChi = presetDiaChi }
+        }
+    }
+
+    /// "Đơn 7h": thêm món khách hay gọi. PHẢI gọi SAU khi loadCatalog xong (cần danh mục món + giá riêng) — trước
+    /// 31/12/2026 nằm trong applyPresets chạy song song với loadCatalog, khách về trước danh mục nên món bị bỏ qua
+    /// không báo gì (chủ quán: "chọn ra khách ko ra món").
+    private func themMonDon7h() {
+        guard !Task.isCancelled, !daThemMonDon7h, let presetTenSanPham, !presetTenSanPham.isEmpty else { return }
+        daThemMonDon7h = true
+        if !quickAddFavorite(KhachHangFavoriteItemDto(tenSanPham: presetTenSanPham, tenBienThe: presetTenBienThe ?? "")) {
+            presetWarningBanner = "Chưa thêm được món \(presetTenSanPham), chọn món bằng tay."
         }
     }
 
@@ -940,16 +951,19 @@ struct HoaDonCreateFormView: View {
         }
     }
 
-    private func quickAddFavorite(_ fav: KhachHangFavoriteItemDto) {
-        guard let sp = sanPhamList.first(where: { $0.ten == fav.tenSanPham }) else { return }
+    /// false = món không còn trong danh mục (đổi tên/ngừng bán) hoặc danh mục chưa tải được.
+    @discardableResult
+    private func quickAddFavorite(_ fav: KhachHangFavoriteItemDto) -> Bool {
+        guard let sp = sanPhamList.first(where: { $0.ten == fav.tenSanPham }) else { return false }
         let bt = sp.bienThe.first(where: { $0.tenBienThe == fav.tenBienThe })
             ?? sp.bienThe.first(where: { $0.macDinh })
             ?? sp.bienThe.first
-        guard let bt else { return }
+        guard let bt else { return false }
         var draft = DraftChiTiet(sanPhamBienTheId: bt.id, tenSanPham: sp.ten, tenBienThe: bt.tenBienThe, soLuong: 1, donGia: bt.giaBan)
         if let gia = giaRiengMap[bt.id], gia != bt.giaBan { draft.donGia = gia }
         items.append(draft)
         recalcGiamGia()
+        return true
     }
 
     private func createNewKhach() async {
