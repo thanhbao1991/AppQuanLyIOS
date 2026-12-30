@@ -206,6 +206,7 @@ struct HoaDonCreateFormView: View {
             await applyPresets()
             applyingPresets = false
             await catalog
+            apGiaRiengDonAI()
             themMonDon7h()
             if selectedKhach == nil && (phanLoai == "Mh" || phanLoai == "Ship") {
                 khachSearchFocused = true
@@ -775,6 +776,14 @@ struct HoaDonCreateFormView: View {
             if let presetSdt, !presetSdt.isEmpty { sdt = presetSdt }
             if let presetDiaChi, !presetDiaChi.isEmpty { diaChi = presetDiaChi }
         }
+    }
+
+    /// "Bắt đơn AI" tự nhận ra khách quen: máy chủ trả món theo giá MENU, mà selectKhach chạy trước khi có món nên giá
+    /// riêng chưa bao giờ được áp (31/12/2026; Desktop vẫn áp qua AddChiTiet). Gọi SAU loadCatalog (cần giaRiengList).
+    /// Đơn App bỏ qua: giá do store gửi, khách gắn trên đơn không quyết định giá.
+    private func apGiaRiengDonAI() {
+        guard !Task.isCancelled, !presetItems.isEmpty, phanLoai != "App" else { return }
+        applyGiaRiengToExistingItems()
     }
 
     /// "Đơn 7h": thêm món khách hay gọi. PHẢI gọi SAU khi loadCatalog xong (cần danh mục món + giá riêng) — trước
