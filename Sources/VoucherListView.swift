@@ -367,7 +367,7 @@ private struct VoucherEditSheet: View {
         ("SoLuongToiThieu", "Số lượng ly tối thiểu (1 lần/tài khoản)"),
         ("UpsizeL", "Size L miễn phí (dùng lại sau 30 ngày)"),
         ("UpsizeXL", "Size XL miễn phí (dùng lại sau 30 ngày)"),
-        ("ToppingMienPhi", "Topping miễn phí (dùng lại sau 30 ngày)"),
+        ("ToppingMienPhi", "Topping miễn phí (1 lần/tài khoản)"),
         ("MonMoiTraiNghiem", "Thử món mới (dùng lại sau 30 ngày)"),
         ("DatLai", "Dùng thử Đặt lại (1 lần/tài khoản)"),
         ("LenHangBac", "Lên hạng Bạc"),
