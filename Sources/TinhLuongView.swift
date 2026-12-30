@@ -96,7 +96,7 @@ struct TinhLuongView: View {
                 }
                 AmountRow(label: "Chi xăng \(shipperTen)", value: luong?.chiXang ?? 0)
                 if let ghiChu = luong?.ghiChuDuThang {
-                    AmountRow(label: "Thưởng đủ tháng", sub: ghiChu, value: luong?.thuongDuThang ?? 0)
+                    AmountRow(label: "Thưởng chuyên cần", sub: ghiChu, value: luong?.thuongDuThang ?? 0)
                 }
                 Divider()
                 if moCaiDat {
@@ -149,8 +149,8 @@ struct TinhLuongView: View {
             Text("đ").foregroundColor(.textMuted)
         }
         Text(isNha
-             ? "Kết quả = Lương hiện tại + Thưởng đủ tháng − (Ứng \(shipperTen) + Chi xăng)"
-             : "Kết quả = Đơn ship × tỉ lệ − (Lương hiện tại + Thưởng đủ tháng + Ứng \(shipperTen) + Chi xăng)")
+             ? "Kết quả = Lương hiện tại + Thưởng chuyên cần − (Ứng \(shipperTen) + Chi xăng)"
+             : "Kết quả = Đơn ship × tỉ lệ − (Lương hiện tại + Thưởng chuyên cần + Ứng \(shipperTen) + Chi xăng)")
             .font(.caption2).foregroundColor(.textMuted)
     }
 
