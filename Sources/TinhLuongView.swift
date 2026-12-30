@@ -5,10 +5,11 @@ import SwiftUI
 /// nhuận và lương hiện tại là input tại chỗ để thử nhiều kịch bản.
 /// Từ 03/12/2026 công thức theo TaiKhoans.KieuLuong ("TheoDoanhThu" = kiểu Khánh, "CoDinh" = kiểu Nhã), áp cho mọi
 /// nhân viên giao (thêm Hân). 2 kiểu tính KHÁC công thức hẳn nhau (không phải cùng 1 công thức đổi tham số):
-///   - Khánh: doanhThuShip * tỉLệ - (lươngHiệnTại + chiỨng + chiXăng)  — Khánh ứng trước lương/tỉ lệ, đối
+///   - Khánh: doanhThuShip * tỉLệ - (lươngHiệnTại + thưởng + chiỨng)  — Khánh ứng trước lương/tỉ lệ, đối
 ///     soát bằng doanh thu ship trừ lại phần đã ứng.
-///   - Nhã:   lươngHiệnTại - (chiỨng + chiXăng)               — không liên quan doanh thu ship, không
-///     có tỉ lệ lợi nhuận, chỉ trừ khoản đã ứng + xăng khỏi lương cố định.
+///   - Nhã:   lươngHiệnTại + thưởng - chiỨng               — không liên quan doanh thu ship, không có tỉ lệ lợi nhuận.
+/// ⛔ Chi xăng KHÔNG còn liên quan lương (chủ quán 31/12/2026) — bỏ khỏi công thức + dòng hiện, khớp AppNhanVienIOS (đã bỏ từ
+/// 22/09/2026). Lương cứng ⛔ không lưu máy chủ: lưu trên máy này (AppStorage), mặc định theo `luongTheoTen` (y hệt AppNhanVien).
 /// Dùng chung 1 view cho cả "Tính lương Khánh"/"Tính lương Nhã", chỉ khác `shipperTen` truyền vào.
 /// 01/11/2026 (user): bung ngay trong Trợ lý ảo, không mở màn riêng; bỏ biểu đồ 6 tháng, bỏ sheet chi tiết từng
 /// khoản. Đổi tháng bằng nút ‹ › tại chỗ (không dùng sheet chọn tháng — sheet gắn trong List bị đóng khi List vẽ lại).
@@ -38,8 +39,13 @@ struct TinhLuongView: View {
     init(shipperTen: String) {
         self.shipperTen = shipperTen
         _tiLeText = AppStorage(wrappedValue: "40", "tinhLuong.tiLe.\(shipperTen)")
-        _luongHienTaiText = AppStorage(wrappedValue: Self.formatThousands("10000000"), "tinhLuong.luong.\(shipperTen)")
+        _luongHienTaiText = AppStorage(wrappedValue: Self.formatThousands(String(Int(Self.luongTheoTen[shipperTen] ?? 10_000_000))),
+                                       "tinhLuong.luong.\(shipperTen)")
     }
+
+    /// Lương cứng mặc định (chưa sửa ở "⋯" trên máy này) — chủ quán 30/12/2026: Hân 7tr. Y hệt CauHinhTaiKhoan.luongTheoTen bên
+    /// AppNhanVienIOS để hai app ra cùng số. ⛔ Không đưa lên máy chủ (chủ quán 31/12/2026).
+    static let luongTheoTen: [String: Double] = ["Hân": 7_000_000]
 
     private var tiLe: Double { (Double(tiLeText) ?? 0) / 100 }
     private var luongHienTai: Double { Double(luongHienTaiText.filter(\.isNumber)) ?? 0 }
@@ -55,8 +61,8 @@ struct TinhLuongView: View {
     private var ketQua: Double? {
         guard let luong else { return nil }
         let thuong = luong.thuongDuThang ?? 0
-        if isNha { return luongHienTai + thuong - (luong.chiUng + luong.chiXang) }
-        return luong.doanhThuShip * tiLe - (luongHienTai + thuong + luong.chiUng + luong.chiXang)
+        if isNha { return luongHienTai + thuong - luong.chiUng }
+        return luong.doanhThuShip * tiLe - (luongHienTai + thuong + luong.chiUng)
     }
 
     private var tieuDeThang: String {
@@ -94,7 +100,6 @@ struct TinhLuongView: View {
                 if luong?.coUng != false {
                     AmountRow(label: "Ứng \(shipperTen)", value: luong?.chiUng ?? 0)
                 }
-                AmountRow(label: "Chi xăng \(shipperTen)", value: luong?.chiXang ?? 0)
                 if let ghiChu = luong?.ghiChuDuThang {
                     AmountRow(label: "Thưởng chuyên cần", sub: ghiChu, value: luong?.thuongDuThang ?? 0)
                 }
@@ -149,8 +154,8 @@ struct TinhLuongView: View {
             Text("đ").foregroundColor(.textMuted)
         }
         Text(isNha
-             ? "Kết quả = Lương hiện tại + Thưởng chuyên cần − (Ứng \(shipperTen) + Chi xăng)"
-             : "Kết quả = Đơn ship × tỉ lệ − (Lương hiện tại + Thưởng chuyên cần + Ứng \(shipperTen) + Chi xăng)")
+             ? "Kết quả = Lương hiện tại + Thưởng chuyên cần − Ứng \(shipperTen)"
+             : "Kết quả = Đơn ship × tỉ lệ − (Lương hiện tại + Thưởng chuyên cần + Ứng \(shipperTen))")
             .font(.caption2).foregroundColor(.textMuted)
     }
 
