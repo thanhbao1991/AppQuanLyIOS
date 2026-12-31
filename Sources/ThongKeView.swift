@@ -98,20 +98,14 @@ struct ThongKeView: View {
                                             .contentShape(Rectangle())
                                             .onTapGesture { selectedThanhToanTen = item.ten }
                                     }
-                                    // Nạp Xu tiền mặt qua nhân viên (SePay dừng): tiền trong két, không gắn đơn → không bấm mở danh sách;
-                                    // dòng riêng, không cộng vào tổng/Kiểm tiền (chủ quán 31/12/2026).
-                                    if let napTm = thanhToan.tongNapXuTienMat, napTm > 0 {
-                                        AmountRow(label: "Nạp Xu (tiền mặt)", value: napTm)
-                                    }
                                     if thanhToan.tongChuyenKhoan > 0 {
                                         AmountRow(label: "Chuyển khoản", value: thanhToan.tongChuyenKhoan)
                                             .contentShape(Rectangle())
                                             .onTapGesture { selectedThanhToanTen = "Chuyển khoản" }
                                     }
-                                    // Khớp Desktop: tiền nạp Xu không gắn hoá đơn nên không bấm mở danh sách đơn.
-                                    if let napXu = thanhToan.tongNapXu, napXu > 0 {
-                                        AmountRow(label: "Nạp Xu", value: napXu)
-                                    }
+                                    // Nạp Xu gộp tiền mặt (qua nhân viên lúc SePay dừng) + chuyển khoản; bấm mới mở 2 dòng con (chủ quán 31/12/2026).
+                                    // Không gắn hoá đơn nên không mở danh sách đơn; không cộng vào tổng thẻ/Kiểm tiền.
+                                    NapXuRow(tienMat: thanhToan.tongNapXuTienMat ?? 0, chuyenKhoan: thanhToan.tongNapXu ?? 0)
                                     if let xu = thanhToan.tongViXu, xu > 0 {
                                         AmountRow(label: "Xu (ví khách)", sub: thanhToan.xuViPhu, value: xu, color: .secondary)
                                             .contentShape(Rectangle())
@@ -525,6 +519,54 @@ struct AmountRow: View {
                 .monospacedDigit()
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// Dòng "Nạp Xu" trong thẻ Thanh toán (chủ quán 31/12/2026): một dòng tổng, bấm vào mới mở "Nạp Xu tiền mặt" (nhân viên nhận
+/// tiền mặt lúc SePay dừng — tiền nằm trong két) và "Nạp Xu chuyển khoản". Tổng = 0 thì ẩn cả dòng. Dùng chung ngày + tháng.
+struct NapXuRow: View {
+    let tienMat: Double
+    let chuyenKhoan: Double
+    @State private var moRong = false
+
+    var body: some View {
+        if tienMat + chuyenKhoan > 0 {
+            VStack(spacing: 4) {
+                Button { withAnimation(.easeInOut(duration: 0.2)) { moRong.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Text("Nạp Xu").font(.subheadline.weight(.medium)).foregroundColor(.primary)
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.bold())
+                            .foregroundColor(.textMuted)
+                            .rotationEffect(.degrees(moRong ? 180 : 0))
+                        Spacer()
+                        Text(HoaDonFormatting.money(tienMat + chuyenKhoan))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .monospacedDigit()
+                    }
+                    .padding(.vertical, 2)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if moRong {
+                    dongCon("Nạp Xu tiền mặt", tienMat)
+                    dongCon("Nạp Xu chuyển khoản", chuyenKhoan)
+                }
+            }
+        }
+    }
+
+    private func dongCon(_ ten: String, _ soTien: Double) -> some View {
+        HStack {
+            Text(ten).font(.footnote).foregroundColor(.textMuted)
+            Spacer()
+            Text(HoaDonFormatting.money(soTien))
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(.textMuted)
+                .monospacedDigit()
+        }
+        .padding(.leading, 14)
     }
 }
 

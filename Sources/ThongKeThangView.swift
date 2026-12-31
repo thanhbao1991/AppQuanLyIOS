@@ -58,20 +58,14 @@ struct ThongKeThangView: View {
                                             .contentShape(Rectangle())
                                             .onTapGesture { selectedThanhToanTen = item.ten }
                                     }
-                                    // Nạp Xu tiền mặt qua nhân viên (SePay dừng): tiền trong két, không gắn đơn → không bấm mở danh sách;
-                                    // dòng riêng, không cộng vào tổng thẻ (chủ quán 31/12/2026).
-                                    if let napTm = thanhToan.tongNapXuTienMat, napTm > 0 {
-                                        AmountRow(label: "Nạp Xu (tiền mặt)", value: napTm)
-                                    }
                                     if thanhToan.tongChuyenKhoan > 0 {
                                         AmountRow(label: "Chuyển khoản", value: thanhToan.tongChuyenKhoan)
                                             .contentShape(Rectangle())
                                             .onTapGesture { selectedThanhToanTen = "Chuyển khoản" }
                                     }
-                                    // Khớp Desktop: tiền nạp Xu không gắn hoá đơn nên không bấm mở danh sách đơn.
-                                    if let napXu = thanhToan.tongNapXu, napXu > 0 {
-                                        AmountRow(label: "Nạp Xu", value: napXu)
-                                    }
+                                    // Nạp Xu gộp tiền mặt (qua nhân viên lúc SePay dừng) + chuyển khoản; bấm mới mở 2 dòng con (chủ quán 31/12/2026).
+                                    // Không gắn hoá đơn nên không mở danh sách đơn; không cộng vào tổng thẻ/Kiểm tiền.
+                                    NapXuRow(tienMat: thanhToan.tongNapXuTienMat ?? 0, chuyenKhoan: thanhToan.tongNapXu ?? 0)
                                     if let xu = thanhToan.tongViXu, xu > 0 {
                                         AmountRow(label: "Xu (ví khách)", sub: thanhToan.xuViPhu, value: xu, color: .secondary)
                                             .contentShape(Rectangle())
