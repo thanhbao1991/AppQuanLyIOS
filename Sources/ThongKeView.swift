@@ -30,7 +30,8 @@ struct ThongKeView: View {
     /// Ngày mà dữ liệu đang giữ trong các @State ở trên thuộc về (yyyy-M-d).
     @State private var loadedKey = ""
     @State private var selectedGiamGiaCategory: GiamGiaCategorySelection?
-    @State private var expandedCards: Set<ThongKeCard> = []
+    /// Thẻ Thanh toán mở sẵn khi vào tab (chủ quán 31/12/2026: thấy Kiểm tiền ngay) — y AppNhanVienIOS.
+    @State private var expandedCards: Set<ThongKeCard> = [.thanhToan]
     @State private var selectedNoKhachHang: TongNoItemDto?
     @State private var selectedChiTieuTen: String?
     @State private var selectedChiTieuNguyenLieuId: String?
