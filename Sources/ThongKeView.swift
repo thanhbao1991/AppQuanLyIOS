@@ -98,6 +98,11 @@ struct ThongKeView: View {
                                             .contentShape(Rectangle())
                                             .onTapGesture { selectedThanhToanTen = item.ten }
                                     }
+                                    // Nạp Xu tiền mặt qua nhân viên (SePay dừng): tiền trong két, không gắn đơn → không bấm mở danh sách;
+                                    // dòng riêng, không cộng vào tổng/Kiểm tiền (chủ quán 31/12/2026).
+                                    if let napTm = thanhToan.tongNapXuTienMat, napTm > 0 {
+                                        AmountRow(label: "Nạp Xu (tiền mặt)", value: napTm)
+                                    }
                                     if thanhToan.tongChuyenKhoan > 0 {
                                         AmountRow(label: "Chuyển khoản", value: thanhToan.tongChuyenKhoan)
                                             .contentShape(Rectangle())

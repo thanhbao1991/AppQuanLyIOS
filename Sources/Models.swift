@@ -1094,6 +1094,9 @@ struct ThongKeThanhToanDto: Decodable {
     /// Tiền thật khách nạp Xu qua chuyển khoản (không gắn hoá đơn) — CK + Nạp Xu = tiền vào ngân hàng.
     /// KHÔNG cộng vào tổng thẻ Thanh toán, không liên quan Kiểm tiền. Optional như trên.
     let tongNapXu: Double?
+    /// Nạp Xu bằng TIỀN MẶT qua nhân viên lúc SePay dừng (mã NVTM-) — tiền nằm trong két nhưng không thuộc đơn nào.
+    /// Dòng riêng như Desktop; KHÔNG cộng vào tổng thẻ, KHÔNG cộng vào Kiểm tiền (chủ quán 31/12/2026: "tách riêng dòng").
+    var tongNapXuTienMat: Double? = nil
     let danhSachTienMat: [NamedAmountDto]
     /// Trong tongViXu: phần Xu QUÁN TẶNG (05/12/2026, không tính doanh thu); còn lại là Xu khách nạp. nil = backend cũ.
     var tongViXuThuong: Double? = nil
