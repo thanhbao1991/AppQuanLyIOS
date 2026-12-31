@@ -290,6 +290,10 @@ struct TroLyView: View {
                 if mo, cb.loai == "NapXuNV", !cb.daXuLy {
                     NapXuDuyetList { Task { await taiCanhBao() } }
                 }
+                // Việc gom "Duyệt ảnh khách" (31/12/2026, chỉ admin): khách đặt/đổi ảnh trong app, duyệt rồi người khác mới thấy.
+                if mo, cb.loai == "AnhKhach", !cb.daXuLy {
+                    AnhKhachDuyetList { Task { await taiCanhBao() } }
+                }
 
                 if mo, let ct = cb.chiTiet, !ct.isEmpty {
                     ScrollView(.horizontal) {
@@ -371,6 +375,7 @@ struct TroLyView: View {
         case "BatDonHoc": return "brain"
         case "Graylist": return "hand.raised.fill"
         case "NapXuNV": return "banknote"
+        case "AnhKhach": return "person.crop.circle.badge.questionmark"
         default: return "server.rack"
         }
     }
@@ -378,7 +383,7 @@ struct TroLyView: View {
     private static func mauLoai(_ loai: String) -> Color {
         switch loai {
         case "Loi", "Backup": return .red
-        case "TenZalo", "BatDonHoc", "Graylist", "NapXuNV": return .blue
+        case "TenZalo", "BatDonHoc", "Graylist", "NapXuNV", "AnhKhach": return .blue
         default: return .orange
         }
     }
@@ -391,7 +396,7 @@ struct TroLyView: View {
         case "Backup": ten = "Backup"
         case "TenZalo": ten = "Tin Zalo"
         case "BatDonHoc": ten = "Bắt đơn AI"
-        case "Graylist", "NapXuNV": ten = "Khách hàng"
+        case "Graylist", "NapXuNV", "AnhKhach": ten = "Khách hàng"
         default: ten = "Máy chủ"
         }
         var parts = [ten]

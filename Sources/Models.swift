@@ -1303,6 +1303,20 @@ struct GraylistDeXuatDto: Decodable, Identifiable {
     let lyDo: [String]
 }
 
+/// Khớp AnhKhachChoDuyetDto (Backend) — ảnh khách tự đặt trong app, chờ chủ quán duyệt (31/12/2026).
+struct AnhKhachChoDuyetDto: Decodable, Identifiable {
+    var id: String { khachHangId }
+    let khachHangId: String
+    let ten: String
+    let soDienThoai: String
+    let anhUrl: String
+}
+
+struct DuyetAnhKhachRequest: Encodable {
+    let anhUrl: String
+    let duyet: Bool
+}
+
 struct KhachHangCreateRequest: Encodable {
     let ten: String
     let duocNhanVoucher: Bool

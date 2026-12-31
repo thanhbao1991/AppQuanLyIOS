@@ -1840,6 +1840,19 @@ actor APIClient {
         await executeAction(makeRequest("/api/graylist/\(khachHangId)/bo-qua", method: "POST"))
     }
 
+    /// Ảnh khách tự đặt trong app, chờ duyệt (việc gom "Duyệt ảnh khách" trong Cần xử lý, chỉ admin). nil = tải lỗi.
+    func getAnhKhachChoDuyetOrNil() async -> [AnhKhachChoDuyetDto]? {
+        let (data, _) = await send(makeRequest("/api/anh-khach/cho-duyet"))
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<[AnhKhachChoDuyetDto]>.self, from: data), env.isSuccess else { return nil }
+        return env.data ?? []
+    }
+
+    /// Gửi kèm đường dẫn tấm đang nhìn: khách vừa đổi sang tấm khác thì máy chủ từ chối, không duyệt nhầm tấm chưa xem.
+    func duyetAnhKhach(_ anh: AnhKhachChoDuyetDto, duyet: Bool) async -> ActionResult {
+        await executeAction(makeRequest("/api/anh-khach/\(anh.khachHangId)", method: "POST",
+                                        body: jsonBody(DuyetAnhKhachRequest(anhUrl: anh.anhUrl, duyet: duyet))))
+    }
+
     /// Toàn bộ khách hàng (không lọc) — dùng cho tính năng đồng bộ Danh bạ, take cao để chắc chắn
     /// lấy hết (GetAllAsync bên backend không có cap cứng, chỉ giới hạn khi truyền take).
     /// nil = tải LỖI, khác với [] = thật sự trống — màn danh sách dùng bản này để không hiện "trống" khi chỉ rớt mạng.
