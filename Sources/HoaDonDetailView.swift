@@ -798,27 +798,11 @@ struct HoaDonDetailView: View {
         let du: Double = giaTri - soTien
         if daAp || (soTien > 0 && d.phanLoai != "App" && d.phanLoai != "Mh" && d.phanLoai != "AppDatHang"
                     && (d.lyDoGiamGia ?? "").hasPrefix("Voucher") == false) {
-            Button {
+            NutVoucherThang(daAp: daAp, soTien: daAp ? 0 : soTien) {
                 guard !busy else { return }
                 pendingAction = daAp ? .boVoucherThang(ten: ten) : .voucherThang(soTien: soTien, ten: ten, du: du, hoi: du > 0 ? xuApp?.canhBaoDu : nil)
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "ticket.fill").font(.title3).foregroundColor(Self.xuChu)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(daAp ? "Đã áp voucher tháng" : "Voucher tháng \(HoaDonFormatting.money(soTien))")
-                            .font(.subheadline.bold()).foregroundColor(Self.xuChu)
-                        Text(daAp ? "Chạm để gỡ (bấm nhầm)" : "Chạm để áp cho khách")
-                            .font(.caption.weight(.semibold)).foregroundColor(Self.xuChu.opacity(0.85))
-                    }
-                    Spacer()
-                }
             }
-            .buttonStyle(.plain)
             .disabled(busy)
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(Self.xuNen)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Self.xuVien, lineWidth: 1.2))
         }
     }
 
@@ -828,10 +812,10 @@ struct HoaDonDetailView: View {
         return !ngay.hasPrefix(DateNavFormat.queryDate.string(from: Date()))
     }
 
-    // Màu Xu khớp Theme.xuTang* của app khách.
-    private static let xuNen = Color(red: 1, green: 0.953, blue: 0.839)
-    private static let xuChu = Color(red: 0.706, green: 0.325, blue: 0.035)
-    private static let xuVien = Color(red: 0.961, green: 0.831, blue: 0.541)
+    // Màu Xu khớp Theme.xuTang* của app khách (NutVoucherThang dùng chung).
+    static let xuNen = Color(red: 1, green: 0.953, blue: 0.839)
+    static let xuChu = Color(red: 0.706, green: 0.325, blue: 0.035)
+    static let xuVien = Color(red: 0.961, green: 0.831, blue: 0.541)
 
     /// "12.500" — cùng định dạng số tiền nhưng không kèm "đ".
     static func soXu(_ v: Double) -> String {

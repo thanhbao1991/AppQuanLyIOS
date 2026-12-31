@@ -86,6 +86,9 @@ struct HoaDonCreateFormView: View {
     // Giảm giá
     @State private var giamGia: Double = 0
     @State private var giamGiaManual = false
+    /// Voucher tháng của khách, bấm áp ngay ở đây (01/01/2027) — KHÔNG nằm trong giamGia.
+    @State private var voucher = VoucherThangForm()
+    @State private var cauHoiVoucher: String?
 
     // Ghi chú đơn + trạng thái lưu
     @State private var ghiChuDon = ""
@@ -113,7 +116,8 @@ struct HoaDonCreateFormView: View {
     }
 
     private var tongTien: Double { items.reduce(0) { $0 + $1.thanhTien } }
-    private var thanhTien: Double { max(0, tongTien - giamGia) }
+    private var giamVoucher: Double { voucher.giam(tongTien: tongTien, giamGia: giamGia) }
+    private var thanhTien: Double { max(0, tongTien - giamGia - giamVoucher) }
     private var tongLy: Int { items.reduce(0) { $0 + $1.soLuong } }
 
     private var giaRiengMap: [String: Double] {
@@ -212,6 +216,7 @@ struct HoaDonCreateFormView: View {
                 khachSearchFocused = true
             }
         }
+        .hoiVoucherDu($cauHoiVoucher, voucher: $voucher) { Task { await save(daHoiVoucher: true) } }
     }
 
     // ══════════════════════════════════════════════
@@ -398,6 +403,10 @@ struct HoaDonCreateFormView: View {
                 }
                 Spacer()
                 // Bỏ nhãn "Không tích điểm" (19/12): tích điểm quầy đã bỏ 16/12 — backend luôn trả false nên khách nào cũng hiện.
+            }
+
+            if voucher.hienNut(tongTien: tongTien, giamGia: giamGia) {
+                NutVoucherThang(daAp: voucher.bat, soTien: voucher.bat ? giamVoucher : voucher.giaTri) { voucher.bat.toggle() }
             }
 
             if kh.phones.count > 1 {
@@ -718,6 +727,14 @@ struct HoaDonCreateFormView: View {
                 }
                 .font(.subheadline)
             }
+            if giamVoucher > 0 {
+                HStack {
+                    Text("Voucher tháng").foregroundColor(.textMuted)
+                    Spacer()
+                    Text("-\(HoaDonFormatting.money(giamVoucher))")
+                }
+                .font(.subheadline)
+            }
             Divider()
             HStack {
                 Text("THÀNH TIỀN").font(.caption.bold()).foregroundColor(.textMuted)
@@ -858,10 +875,19 @@ struct HoaDonCreateFormView: View {
         khachSearchText = ""
         khachSearchResults = []
         khachInfo = nil
+        voucher = VoucherThangForm()
         applyGiaRiengToExistingItems()
+        let khId = kh.id
+        let loaiDon = phanLoai
         Task {
-            khachInfo = await APIClient.shared.getKhachHangInfo(khachHangId: kh.id)
-            if selectedKhach?.id == kh.id, voucherGiamGia != nil {
+            async let info = APIClient.shared.getKhachHangInfo(khachHangId: khId)
+            async let vc = VoucherThangForm.tai(khachHangId: khId, phanLoai: loaiDon)
+            // Chờ cả hai rồi hiện một lượt: nút voucher chen vào sau sẽ đẩy hàng món gợi ý chạy dưới ngón tay.
+            let kq = await (info, vc)
+            guard selectedKhach?.id == khId else { return }   // đã chọn khách khác trong lúc tải
+            khachInfo = kq.0
+            voucher = kq.1
+            if voucherGiamGia != nil {
                 VoiceAnnouncer.say("Khách có voucher", sound: "khach_co_voucher")
             }
         }
@@ -871,6 +897,7 @@ struct HoaDonCreateFormView: View {
         selectedKhach = nil
         showEditKhachHang = false
         khachInfo = nil
+        voucher = VoucherThangForm()
         tenKhach = ""
         sdt = ""
         diaChi = ""
@@ -1002,7 +1029,7 @@ struct HoaDonCreateFormView: View {
         }
     }
 
-    private func save() async {
+    private func save(daHoiVoucher: Bool = false) async {
         guard !items.isEmpty else { errorMessage = "Chưa có món nào."; return }
         if phanLoai == "Tại Chỗ" && tenBan.trimmingCharacters(in: .whitespaces).isEmpty {
             errorMessage = "Đơn tại chỗ phải chọn bàn trước khi lưu."
@@ -1017,6 +1044,14 @@ struct HoaDonCreateFormView: View {
         if phanLoai == "Ship", diaChi.trimmingCharacters(in: .whitespaces).isEmpty,
            let kh = selectedKhach, kh.addresses.count > 1 {
             showAddressPicker = true
+            return
+        }
+        if !daHoiVoucher, let hoi = voucher.hoi, let mat = voucher.phanMat(khiGiam: giamVoucher) {
+            let cau = hoi.cau(ten: selectedKhach?.tenHienThiUuTien ?? "khách", tien: HoaDonFormatting.money(mat))
+            // Hộp chọn địa chỉ / "Còn món chưa chọn" vừa bấm phải đóng hẳn thì hộp này mới hiện được.
+            cauHoiVoucher = nil
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            cauHoiVoucher = cau
             return
         }
         saving = true
@@ -1059,6 +1094,7 @@ struct HoaDonCreateFormView: View {
             body.khachLat = k.khachLat
             body.khachLong = k.khachLong
         }
+        if giamVoucher > 0 { body.apVoucherThang = true }
 
         let result = await APIClient.shared.createHoaDonFull(body)
         saving = false

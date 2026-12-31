@@ -49,7 +49,15 @@ struct HoaDonEditFormView: View {
     @State private var editSaving = false
     @State private var editError: String?
 
+    /// Phần nhân viên giảm tay — voucher tháng tách riêng ở `voucher`.
     @State private var giamGia: Double = 0
+    /// Voucher tháng của khách, áp/gỡ ngay ở đây (01/01/2027), cùng nút với màn Tạo đơn.
+    @State private var voucher = VoucherThangForm()
+    @State private var cauHoiVoucher: String?
+    /// Đơn mang voucher mà màn này không tách riêng ra được (voucher khách tự chọn trong app, voucher áp từ tháng trước, hỏi máy chủ
+    /// không được) hoặc loại đơn không áp hộ: không hiện nút, lưu y như trước, không đụng tới voucher.
+    @State private var khongDungVoucher = false
+    @State private var daThu: Double = 0
 
     @State private var saving = false
     @State private var errorMessage: String?
@@ -73,6 +81,7 @@ struct HoaDonEditFormView: View {
         let sdt: String
         let diaChi: String
         let giamGia: Double
+        let apVoucher: Bool
         let items: [ItemSnapshot]
     }
 
@@ -83,6 +92,7 @@ struct HoaDonEditFormView: View {
             sdt: sdt,
             diaChi: diaChi,
             giamGia: giamGia,
+            apVoucher: voucher.bat,
             items: items.map {
                 ItemSnapshot(sanPhamBienTheId: $0.sanPhamBienTheId, soLuong: $0.soLuong,
                              donGia: $0.donGia, noteText: $0.noteText, toppings: $0.toppings)
@@ -110,7 +120,8 @@ struct HoaDonEditFormView: View {
     private let discountPresets: [Double] = [0, 10_000, 20_000, 30_000, 40_000, 50_000, 60_000, 70_000, 80_000, 90_000, 100_000]
 
     private var tongTien: Double { items.reduce(0) { $0 + $1.thanhTien } }
-    private var thanhTien: Double { max(0, tongTien - giamGia) }
+    private var giamVoucher: Double { voucher.giam(tongTien: tongTien, giamGia: giamGia, daThu: daThu) }
+    private var thanhTien: Double { max(0, tongTien - giamGia - giamVoucher) }
     private var tongLy: Int { items.reduce(0) { $0 + $1.soLuong } }
 
     private var giaRiengMap: [String: Double] {
@@ -209,6 +220,7 @@ struct HoaDonEditFormView: View {
                 Button("Tiếp tục sửa", role: .cancel) {}
             }
         }
+        .hoiVoucherDu($cauHoiVoucher, voucher: $voucher) { Task { await save(daHoiVoucher: true) } }
         .task { await load() }
     }
 
@@ -384,6 +396,10 @@ struct HoaDonEditFormView: View {
                 }
                 Spacer()
                 // Bỏ nhãn "Không tích điểm" (19/12): tích điểm quầy đã bỏ 16/12 — backend luôn trả false nên khách nào cũng hiện.
+            }
+
+            if voucher.hienNut(tongTien: tongTien, giamGia: giamGia, daThu: daThu) {
+                NutVoucherThang(daAp: voucher.bat, soTien: voucher.bat ? giamVoucher : voucher.giaTri) { voucher.bat.toggle() }
             }
 
             if kh.phones.count > 1 {
@@ -663,6 +679,14 @@ struct HoaDonEditFormView: View {
                 }
                 .font(.subheadline)
             }
+            if giamVoucher > 0 {
+                HStack {
+                    Text("Voucher tháng").foregroundColor(.textMuted)
+                    Spacer()
+                    Text("-\(HoaDonFormatting.money(giamVoucher))")
+                }
+                .font(.subheadline)
+            }
             Divider()
             HStack {
                 Text("THÀNH TIỀN").font(.caption.bold()).foregroundColor(.textMuted)
@@ -703,7 +727,7 @@ struct HoaDonEditFormView: View {
 
         phanLoai = detailResult.phanLoai ?? ""
         tenBan = detailResult.tenBan ?? ""
-        giamGia = detailResult.giamGia
+        daThu = detailResult.daThu
         originalGhiChu = detailResult.ghiChu
         tenKhach = detailResult.tenKhachHangText ?? ""
         sdt = detailResult.soDienThoaiText ?? ""
@@ -733,9 +757,24 @@ struct HoaDonEditFormView: View {
         }
         unmatchedNames = unmatched
 
-        if let khId = detailResult.khachHangId, let kh = await APIClient.shared.getKhachHangById(khId) {
-            selectKhach(kh, overwriteContact: false)
+        var vc = VoucherThangForm()
+        if let khId = detailResult.khachHangId {
+            let loaiDon = detailResult.phanLoai ?? ""
+            async let kh = APIClient.shared.getKhachHangById(khId)
+            async let vcDon = VoucherThangForm.tai(khachHangId: khId, phanLoai: loaiDon, hoaDonId: hoaDonId)
+            let kq = await (kh, vcDon)
+            if Task.isCancelled { return }
+            if let kh = kq.0 {
+                selectKhach(kh, overwriteContact: false)
+                vc = kq.1
+            }
         }
+        khongDungVoucher = !VoucherThangForm.loaiDonApDuoc(detailResult.phanLoai ?? "")
+            || (vc.daGiam == nil && detailResult.lyDoGiamGia?.hasPrefix("Voucher") == true)
+        if khongDungVoucher { vc = VoucherThangForm() }
+        voucher = vc
+        // giamGia của đơn gồm cả voucher tháng → tách ra, ô Giảm giá chỉ còn phần giảm tay.
+        giamGia = max(0, detailResult.giamGia - (vc.daGiam ?? 0))
 
         initialSnapshot = currentSnapshot
         loading = false
@@ -815,13 +854,27 @@ struct HoaDonEditFormView: View {
         khachSearchText = ""
         khachSearchResults = []
         khachInfo = nil
-        Task { khachInfo = await APIClient.shared.getKhachHangInfo(khachHangId: kh.id, excludeHoaDonId: hoaDonId) }
+        voucher = VoucherThangForm()
+        let khId = kh.id
+        let loaiDon = phanLoai
+        // Lúc mở màn (overwriteContact = false) load() tự điền voucher của đơn.
+        let taiVoucher = overwriteContact && !khongDungVoucher
+        Task {
+            async let info = APIClient.shared.getKhachHangInfo(khachHangId: khId, excludeHoaDonId: hoaDonId)
+            var vc: VoucherThangForm?
+            if taiVoucher { vc = await VoucherThangForm.tai(khachHangId: khId, phanLoai: loaiDon, hoaDonId: hoaDonId) }
+            let infoKq = await info
+            guard selectedKhach?.id == khId else { return }   // đã chọn khách khác trong lúc tải
+            khachInfo = infoKq
+            if let vc { voucher = vc }
+        }
     }
 
     private func clearKhach() {
         selectedKhach = nil
         showEditKhachHang = false
         khachInfo = nil
+        voucher = VoucherThangForm()
         tenKhach = ""
         sdt = ""
         diaChi = ""
@@ -924,7 +977,7 @@ struct HoaDonEditFormView: View {
         }
     }
 
-    private func save() async {
+    private func save(daHoiVoucher: Bool = false) async {
         guard !items.isEmpty else { errorMessage = "Chưa có món nào."; return }
         // Phần không ghép được với thực đơn không nằm trong `items` — lưu là backend xoá mất (ghi đè toàn bộ chi tiết).
         guard unmatchedNames.isEmpty else {
@@ -938,6 +991,10 @@ struct HoaDonEditFormView: View {
         // Khớp HoaDonCrudService (backend chặn từ 14/10): Mua hộ phải biết shipper nào lấy hàng.
         if phanLoai == "Mh" && selectedKhach == nil {
             errorMessage = "Đơn Mua hộ phải chọn shipper trước khi lưu."
+            return
+        }
+        if !daHoiVoucher, let hoi = voucher.hoi, let mat = voucher.phanMat(khiGiam: giamVoucher) {
+            cauHoiVoucher = hoi.cau(ten: selectedKhach?.tenHienThiUuTien ?? "khách", tien: HoaDonFormatting.money(mat))
             return
         }
         saving = true
@@ -960,7 +1017,7 @@ struct HoaDonEditFormView: View {
                 ChiTietHoaDonToppingCreateDto(chiTietHoaDonId: item.id, toppingId: t.toppingId, ten: t.ten, soLuong: t.soLuong, gia: t.gia)
             }
         }
-        let body = HoaDonFullCreateRequest(
+        var body = HoaDonFullCreateRequest(
             phanLoai: phanLoai,
             tenBan: phanLoai == "Tại Chỗ" ? tenBan.trimmingCharacters(in: .whitespaces) : nil,
             khachHangId: selectedKhach?.id,
@@ -972,6 +1029,8 @@ struct HoaDonEditFormView: View {
             chiTietHoaDons: chiTietDtos,
             chiTietHoaDonToppings: toppingDtos
         )
+        // Luôn nói rõ có/không: máy khác vừa áp hay gỡ voucher trên đơn này thì đơn lưu ra vẫn đúng như màn hình đang hiện.
+        if !khongDungVoucher { body.apVoucherThang = giamVoucher > 0 }
 
         let result = await APIClient.shared.updateHoaDonFull(id: hoaDonId, body)
         saving = false

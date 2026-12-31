@@ -1471,8 +1471,9 @@ actor APIClient {
         return env.data ?? []
     }
 
-    func getXuAppKhach(_ khachHangId: String) async -> KhachHangXuAppDto? {
-        let req = makeRequest("/api/KhachHang/\(khachHangId)/xu-app")
+    /// `hoaDonId` = đơn đang sửa: voucher tháng đang nằm trong chính đơn đó vẫn tính là còn.
+    func getXuAppKhach(_ khachHangId: String, hoaDonId: String? = nil) async -> KhachHangXuAppDto? {
+        let req = makeRequest("/api/KhachHang/\(khachHangId)/xu-app" + (hoaDonId.map { "?hoaDonId=\($0)" } ?? ""))
         let (data, _) = await send(req)
         guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<KhachHangXuAppDto>.self, from: data), env.isSuccess else { return nil }
         return env.data

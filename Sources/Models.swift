@@ -160,6 +160,10 @@ struct KhachHangXuAppDto: Decodable {
     var coTaiKhoanApp: Bool? = nil
     /// Từ 01/01/2027 (chủ quán 22/12/2026): số tiền voucher tháng nhân viên áp hộ được (0 = không có/đã dùng/khách có app).
     var voucherThang: Double? = nil
+    /// Hỏi kèm mã đơn: đơn đó đang được voucher tháng giảm bao nhiêu (nằm trong giamGia). nil = đơn không áp / không gỡ được nữa.
+    var voucherThangDaGiam: Double? = nil
+    /// Máy chủ nhận `apVoucherThang` lúc tạo/sửa đơn. nil = bản cũ → màn tạo/sửa đơn không hiện nút voucher.
+    var apVoucherLucLuuDon: Bool? = nil
     /// Câu hỏi khi đơn nhỏ hơn voucherThang (phần dư mất, chủ quán 28/12/2026). nil = không hỏi.
     var canhBaoDu: VoucherCanhBaoDuDto? = nil
 }
@@ -1645,6 +1649,9 @@ struct HoaDonFullCreateRequest: Encodable {
     var khachDiaChi: String? = nil
     var khachLat: Double? = nil
     var khachLong: Double? = nil
+    /// Voucher tháng áp hộ khách (01/01/2027): true = áp, false = không áp (đơn đang áp thì gỡ) — khi đó giamGia KHÔNG gồm voucher,
+    /// máy chủ tự cộng. nil = không đụng tới voucher.
+    var apVoucherThang: Bool? = nil
 }
 
 // ---- Tạo hoá đơn mới ----
