@@ -33,6 +33,14 @@ struct VoucherThangForm {
         soTien > 0 && soTien < giaTri && soTien != daGiam ? giaTri - soTien : nil
     }
 
+    /// Lý do giảm giá máy chủ gửi `Voucher "Voucher Tích Điểm Tháng 12"` → lấy tên trong ngoặc. Dạng khác thì giữ nguyên cả câu.
+    static func tenTrongLyDo(_ lyDo: String?) -> String? {
+        guard let lyDo, !lyDo.isEmpty else { return nil }
+        let dau = "Voucher \""
+        guard lyDo.hasPrefix(dau), lyDo.hasSuffix("\""), lyDo.count > dau.count + 1 else { return lyDo }
+        return String(lyDo.dropFirst(dau.count).dropLast())
+    }
+
     /// Hỏi máy chủ voucher của khách cho đơn này. Không tải được, hoặc máy chủ bản cũ chưa biết áp lúc lưu → rỗng, không hiện
     /// nút (vẫn áp được trong chi tiết đơn như trước).
     static func tai(khachHangId: String, phanLoai: String, hoaDonId: String? = nil) async -> VoucherThangForm {
@@ -58,9 +66,12 @@ struct CongTacVoucherThang: View {
     @Binding var bat: Bool
     /// Tắt: số tiền voucher. Bật: số đang giảm, 0 = không ghi số.
     let soTien: Double
+    /// Tên voucher đã gắn vào đơn (chi tiết đơn). nil = ghi chung "Voucher tháng".
+    var ten: String? = nil
 
     private var tieuDe: String {
-        soTien > 0 ? "Voucher tháng \(bat ? "-" : "")\(HoaDonFormatting.money(soTien))" : "Voucher tháng"
+        let ten = ten ?? "Voucher tháng"
+        return soTien > 0 ? "\(ten) \(bat ? "-" : "")\(HoaDonFormatting.money(soTien))" : ten
     }
 
     var body: some View {

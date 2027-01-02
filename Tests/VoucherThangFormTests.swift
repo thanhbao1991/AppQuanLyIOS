@@ -20,6 +20,14 @@ final class VoucherThangFormTests: XCTestCase {
         XCTAssertEqual(voucher(32_000).giam(tongTien: 0, giamGia: 0), 0)
     }
 
+    func test_tenTrongLyDo_layTenTrongNgoac_dangKhacGiuNguyen() {
+        XCTAssertEqual(VoucherThangForm.tenTrongLyDo(#"Voucher "Voucher Tích Điểm Tháng 12""#), "Voucher Tích Điểm Tháng 12")
+        XCTAssertEqual(VoucherThangForm.tenTrongLyDo("Quà Tích Luỹ Tháng 11"), "Quà Tích Luỹ Tháng 11")
+        XCTAssertEqual(VoucherThangForm.tenTrongLyDo("Voucher \"\""), "Voucher \"\"")
+        XCTAssertNil(VoucherThangForm.tenTrongLyDo(""))
+        XCTAssertNil(VoucherThangForm.tenTrongLyDo(nil))
+    }
+
     func test_hienNut_chuaCoMonVanHien_thuDuTienThiAn() {
         XCTAssertTrue(voucher(32_000, bat: false).hienNut(tongTien: 0, giamGia: 0))
         XCTAssertFalse(voucher(0, bat: false).hienNut(tongTien: 45_000, giamGia: 0))
