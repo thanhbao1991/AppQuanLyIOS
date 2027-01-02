@@ -399,7 +399,7 @@ struct HoaDonEditFormView: View {
             }
 
             if voucher.hienNut(tongTien: tongTien, giamGia: giamGia, daThu: daThu) {
-                NutVoucherThang(daAp: voucher.bat, soTien: voucher.bat ? giamVoucher : voucher.giaTri) { voucher.bat.toggle() }
+                CongTacVoucherThang(bat: $voucher.bat, soTien: voucher.bat ? giamVoucher : voucher.giaTri)
             }
 
             if kh.phones.count > 1 {
