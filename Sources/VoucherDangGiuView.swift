@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Khách đang giữ voucher tháng + voucher Top còn dùng được (Menu › Voucher, chủ quán 02/01/2027: "sắp xếp theo tổng số tiền hai
+/// Khách đang giữ voucher tháng + voucher Top còn dùng được (Trợ lý ảo › Chi Phí, dưới Tính lương; chủ quán 02/01/2027: "sắp xếp theo tổng số tiền hai
 /// voucher đó cộng lại lên đầu, 2 voucher là hai dòng"). Chỉ xem; lọc, xếp thứ tự và tên voucher do máy chủ làm sẵn.
 /// GET api/Voucher/dang-giu.
 struct VoucherDangGiuView: View {
