@@ -4,9 +4,9 @@ import SwiftUI
 /// xong rồi vào lại đơn mới áp được). Đây chỉ là trạng thái trên màn hình: bấm Tạo đơn/Lưu thì app gửi "có áp" hay "không áp",
 /// máy chủ kiểm luật rồi trừ tiền cùng lúc lưu đơn (HoaDonCrudService.GanVoucherThangAsync — `giam` phải cùng công thức).
 struct VoucherThangForm {
-    /// Voucher của khách đang chọn. 0 = không có / đã dùng / khách có app / loại đơn không áp được → không hiện nút.
+    /// Voucher của khách đang chọn. 0 = không có / đã dùng / khách có app / loại đơn không áp được → không hiện công tắc.
     var giaTri: Double = 0
-    /// Nhân viên đã bấm áp. Không bấm = không áp (nhân viên áp tuỳ khách).
+    /// Nhân viên đã bật. Không bật = không áp (nhân viên áp tuỳ khách).
     var bat = false
     /// Màn Sửa: đơn trên máy chủ đang được voucher giảm bao nhiêu. nil = đơn chưa áp.
     var daGiam: Double? = nil
@@ -52,38 +52,30 @@ extension VoucherThangForm {
     }
 }
 
-/// Nút vàng "Voucher tháng" — một mẫu cho chi tiết đơn, màn Tạo đơn và màn Sửa đơn.
-struct NutVoucherThang: View {
-    let daAp: Bool
-    /// Chưa áp: số tiền voucher. Đã áp: số đang giảm, 0 = không ghi số.
+/// Công tắc "Voucher tháng" trên ô vàng — một mẫu cho chi tiết đơn, màn Tạo đơn và màn Sửa đơn (chủ quán 02/01/2027: "làm
+/// công tắc toggle đi", trước là nút chạm cả ô). Cùng dáng công tắc "Dùng Xu" ở chi tiết đơn.
+struct CongTacVoucherThang: View {
+    @Binding var bat: Bool
+    /// Tắt: số tiền voucher. Bật: số đang giảm, 0 = không ghi số.
     let soTien: Double
-    let bam: () -> Void
 
     private var tieuDe: String {
-        let tien = HoaDonFormatting.money(soTien)
-        if !daAp { return "Voucher tháng \(tien)" }
-        return soTien > 0 ? "Đã áp voucher tháng -\(tien)" : "Đã áp voucher tháng"
+        soTien > 0 ? "Voucher tháng \(bat ? "-" : "")\(HoaDonFormatting.money(soTien))" : "Voucher tháng"
     }
 
     var body: some View {
-        Button(action: bam) {
+        Toggle(isOn: $bat) {
             HStack(spacing: 10) {
-                Image(systemName: "ticket.fill").font(.title3).foregroundColor(HoaDonDetailView.xuChu)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tieuDe)
-                        .font(.subheadline.bold()).foregroundColor(HoaDonDetailView.xuChu)
-                    Text(daAp ? "Chạm để gỡ (bấm nhầm)" : "Chạm để áp cho khách")
-                        .font(.caption.weight(.semibold)).foregroundColor(HoaDonDetailView.xuChu.opacity(0.85))
-                }
-                Spacer()
+                Image(systemName: "ticket.fill").font(.title3)
+                Text(tieuDe).font(.subheadline.bold())
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(HoaDonDetailView.xuNen)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(HoaDonDetailView.xuVien, lineWidth: 1.2))
-            .contentShape(Rectangle())
+            .foregroundColor(HoaDonDetailView.xuChu)
         }
-        .buttonStyle(.plain)
+        .tint(HoaDonDetailView.xuChu)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(HoaDonDetailView.xuNen)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(HoaDonDetailView.xuVien, lineWidth: 1.2))
     }
 }
 

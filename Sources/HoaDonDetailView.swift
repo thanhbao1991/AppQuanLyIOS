@@ -28,6 +28,8 @@ struct HoaDonDetailView: View {
     @State private var xuApp: KhachHangXuAppDto?
     /// Trạng thái công tắc Xu trong lúc hộp xác nhận đang mở (nil = theo dữ liệu đơn).
     @State private var xuDangXacNhan: Bool?
+    /// Như trên, cho công tắc Voucher tháng.
+    @State private var voucherDangXacNhan: Bool?
     @State private var showEditForm = false
     /// SanPhamId -> HinhAnh — API /HoaDon/{id} không kèm ảnh (chỉ ChiTietHoaDon, không join SanPham),
     /// nên tự tra qua catalog (khớp cách Desktop gán HinhAnh client-side theo SanPhamId, xem
@@ -93,7 +95,7 @@ struct HoaDonDetailView: View {
         .popupHost { host in
             host.confirmationDialog(
                 pendingAction?.title ?? "",
-                isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil; xuDangXacNhan = nil } }),
+                isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil; xuDangXacNhan = nil; voucherDangXacNhan = nil } }),
                 titleVisibility: .visible
             ) {
                 if let pendingAction {
@@ -261,7 +263,7 @@ struct HoaDonDetailView: View {
                     }
                     infoRow("Thành tiền", HoaDonFormatting.money(d.thanhTien))
                     congTacXu(d)
-                    nutVoucherThang(d)
+                    congTacVoucherThang(d)
                     if d.daThu > 0 {
                         // Thu 1 phương thức: ghi rõ ngay trước số tiền (chủ quán 01/12/2026); nhiều phương thức thì tách dòng bên dưới.
                         let cach = paymentBreakdown(d)
@@ -788,9 +790,9 @@ struct HoaDonDetailView: View {
     }
 
     /// Voucher tháng (chủ quán 22/12/2026 — từ 01/01/2027 thay Xu tháng): khách CHƯA có app thì nhân viên áp hộ ở đây.
-    /// Đơn đã gắn voucher tháng (lyDoGiamGia = tên voucher do backend trả) thì hiện nút gỡ (bấm nhầm).
+    /// Đơn đã gắn voucher tháng (lyDoGiamGia = tên voucher do backend trả) thì công tắc bật, gạt tắt là gỡ. Gạt chiều nào cũng hỏi xác nhận trước.
     @ViewBuilder
-    private func nutVoucherThang(_ d: HoaDonDetailDto) -> some View {
+    private func congTacVoucherThang(_ d: HoaDonDetailDto) -> some View {
         let ten = d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : "khách"
         let daAp = d.lyDoGiamGia?.contains("Tích Điểm Tháng") == true || d.lyDoGiamGia?.contains("Quà Tích Luỹ Tháng") == true
         let giaTri: Double = xuApp?.voucherThang ?? 0
@@ -798,10 +800,14 @@ struct HoaDonDetailView: View {
         let du: Double = giaTri - soTien
         if daAp || (soTien > 0 && d.phanLoai != "App" && d.phanLoai != "Mh" && d.phanLoai != "AppDatHang"
                     && (d.lyDoGiamGia ?? "").hasPrefix("Voucher") == false) {
-            NutVoucherThang(daAp: daAp, soTien: daAp ? 0 : soTien) {
-                guard !busy else { return }
-                pendingAction = daAp ? .boVoucherThang(ten: ten) : .voucherThang(soTien: soTien, ten: ten, du: du, hoi: du > 0 ? xuApp?.canhBaoDu : nil)
-            }
+            CongTacVoucherThang(bat: Binding(
+                get: { voucherDangXacNhan ?? daAp },
+                set: { bat in
+                    guard !busy, bat != daAp else { return }
+                    voucherDangXacNhan = bat
+                    pendingAction = bat ? .voucherThang(soTien: soTien, ten: ten, du: du, hoi: du > 0 ? xuApp?.canhBaoDu : nil) : .boVoucherThang(ten: ten)
+                }
+            ), soTien: daAp ? 0 : soTien)
             .disabled(busy)
         }
     }
@@ -812,7 +818,7 @@ struct HoaDonDetailView: View {
         return !ngay.hasPrefix(DateNavFormat.queryDate.string(from: Date()))
     }
 
-    // Màu Xu khớp Theme.xuTang* của app khách (NutVoucherThang dùng chung).
+    // Màu Xu khớp Theme.xuTang* của app khách (CongTacVoucherThang dùng chung).
     static let xuNen = Color(red: 1, green: 0.953, blue: 0.839)
     static let xuChu = Color(red: 0.706, green: 0.325, blue: 0.035)
     static let xuVien = Color(red: 0.961, green: 0.831, blue: 0.541)
