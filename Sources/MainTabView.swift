@@ -510,7 +510,7 @@ private struct MoreMenuView: View {
                             showSwitchConfirm = true
                         } label: {
                             HStack {
-                                Label(name, systemImage: "person.circle")
+                                MenuLabel(name, "person.circle")
                                     .foregroundStyle(.primary)
                                 Spacer()
                                 if isSwitchingAccount {
@@ -534,15 +534,15 @@ private struct MoreMenuView: View {
                         Task { await syncContacts() }
                     } label: {
                         HStack {
-                            Label {
+                            HStack(spacing: 12) {
+                                Image(systemName: "person.crop.rectangle.stack").font(.body.weight(.semibold))
+                                    .foregroundStyle(Color.brandPrimary).frame(width: 24)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Đồng bộ danh bạ")
+                                    Text("Đồng bộ danh bạ").font(.body.weight(.medium))
                                     if !danhBaLanChay.isEmpty {
                                         Text(danhBaLanChay).font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
-                            } icon: {
-                                Image(systemName: "person.crop.rectangle.stack").foregroundStyle(Color.brandPrimary)
                             }
                             Spacer()
                             if isSyncingContacts {

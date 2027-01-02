@@ -613,7 +613,8 @@ struct TroLyView: View {
                         .font(.body.weight(.semibold))
                         .foregroundColor(.brandPrimary)
                         .frame(width: 24)
-                    Text(c.noiDung)
+                    // Có số ngay trên dòng thì nhãn phải ngắn, không thì bị xuống 3 hàng.
+                    Text(c.ma == Self.maDoanhThu ? "Doanh thu hôm nay" : c.noiDung)
                         .font(mo ? .body.weight(.bold) : .body.weight(.medium))
                         .foregroundColor(mo ? .brandPrimary : .primary)
                     Spacer()
