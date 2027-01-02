@@ -12,13 +12,12 @@ struct BotVoucherRow: View {
 
     var body: some View {
         Toggle(isOn: binding) {
-            Label {
+            HStack(spacing: 12) {
+                Image(systemName: "ticket").font(.body.weight(.semibold)).foregroundStyle(Color.brandPrimary).frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Bot voucher Shopee")
+                    Text("Bot voucher Shopee").font(.body.weight(.medium))
                     Text(dongPhu.chu).font(.caption).foregroundStyle(dongPhu.mau)
                 }
-            } icon: {
-                Image(systemName: "ticket").foregroundStyle(Color.brandPrimary)
             }
         }
         .tint(.brandPrimary)

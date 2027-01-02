@@ -20,7 +20,7 @@ struct TroLyTraLoi: Codable, Equatable {
         /// "het" | "thap" | "sapHet" | nil
         let mucDo: String?
         let hang: Int?
-        /// Chỉ dòng TỒN KHO mới có 3 trường này — bấm vào dòng để sửa nhanh tồn kho (SuaTonNhanhSheet).
+        /// Chỉ dòng TỒN KHO mới có 3 trường này — bấm vào dòng mở chi tiết món ở Tồn kho.
         let nguyenLieuBanHangId: String?
         let ton: Double?
         let donVi: String?
@@ -91,13 +91,10 @@ final class CanhBaoBadge: ObservableObject {
     }
 }
 
-/// Trợ lý ảo (Menu > Trợ lý ảo) — KHÔNG dùng AI. Đầu màn là thẻ tình trạng tồn kho, bên dưới các câu hỏi bấm
-/// sẵn THU GỌN — chạm câu nào mới mở + tải câu trả lời câu đó (server tính thẳng từ DB, kèm biểu đồ); user
-/// không muốn phải đọc hết mọi câu. Kéo xuống để làm mới. Thứ tự CỐ ĐỊNH theo server (xếp theo nhóm liên quan) —
-/// 01/11/2026 user khoá, bỏ kéo thả đổi thứ tự tự do (trước đó lưu AppStorage "troLy.thuTu.v4").
-/// Các màn chỉ để xem trong Menu (Giờ vắng khách, Bão hoà, Bản đồ, Phiên bản app khách, Tính lương, Số dư AI) đã dời
-/// vào đây (28/10/2026) — xem `mucTrenMay`; Menu chỉ còn việc sửa. Từ 29/10/2026 Duyệt công thức + card Chi Phí nằm
-/// trên cùng (trên cả Cần xử lý).
+/// Trợ lý ảo (Menu > Trợ lý ảo) — KHÔNG dùng AI. Các câu hỏi bấm sẵn THU GỌN — chạm câu nào mới mở + tải câu trả lời câu đó (server
+/// tính thẳng từ DB, kèm biểu đồ). Kéo xuống để làm mới. Thứ tự cố định theo TroLyNhom.
+/// Quy tắc (chủ quán 02/01/2027): Trợ lý ảo CHỈ ĐỂ XEM — ngoại lệ duy nhất là "Cần xử lý" ở đầu màn; việc sửa/cấu hình/bật tắt nằm
+/// ở Menu. Thêm mục mới thì theo đúng quy tắc này.
 /// Ảnh chụp lần tải gần nhất của TroLyView — BoNhoTam giữ để mở lại màn hiện ngay (09/11/2026).
 private struct TroLySnap {
     let cauHoiGoc: [TroLyCauHoi]
@@ -125,26 +122,14 @@ struct TroLyView: View {
     @State private var dangBaoSai: String?
     @State private var loiBaoSai: String?
     @State private var daSaoChep: String?
-    /// Dòng tồn kho đang được sửa nhanh (bấm vào dòng trong thẻ tình trạng hoặc câu trả lời).
-    @State private var suaTon: TroLyTraLoi.Dong?
+    /// Món tồn kho vừa chạm (id nguyên liệu bán hàng) → mở chi tiết món đó.
+    @State private var monTon: String?
     @State private var soDuAi: AiBalanceDto?
     @State private var daTaiSoDuAi = false
     @State private var hanMucSePay: SePayHanMucDto?
 
     var body: some View {
         List {
-            // Chi Phí lên đầu, trên cả Cần xử lý (user 29/10/2026). Duyệt công thức L/XL đã chuyển ra cổng
-            // vào tab (MainTabView.chonTab, user 01/11/2026).
-            if nhomCauHoi.contains(Self.nhomChiPhi) { cardNhom(Self.nhomChiPhi) }
-
-            // Máy chủ Contabo (chủ quán 23/12/2026): chỉ admin; không phụ thuộc backend — backend chết vẫn hiện để bật lại.
-            if Prefs.lastTaiKhoan.lowercased() == "admin" {
-                Section {
-                    MayChuContaboRow()
-                    TenMienRow()
-                }
-            }
-
             if let canhBao {
                 Section {
                     if canhBao.isEmpty {
@@ -175,8 +160,17 @@ struct TroLyView: View {
 
             // 12/11/2026 (user): bỏ thẻ tình trạng tồn kho trên cùng — trùng "Cần nhập hàng gì?" (thẻ đó luôn mở sẵn).
 
-            // 3 card theo nhóm (user 28/10/2026): Hàng Hoá · Bán Hàng · App Đặt Hàng. Kéo thả đổi thứ tự trong 1 nhóm.
-            ForEach(nhomDuoi, id: \.self) { nhom in cardNhom(nhom) }
+            // Máy chủ Contabo (chủ quán 23/12/2026): chỉ admin; không phụ thuộc backend — backend chết vẫn hiện.
+            // Dòng ở đây chỉ báo tình trạng, chạm = mở màn đầy đủ (bật lại, sửa DNS, khoá API) — lối vào chính ở Menu › Hệ thống.
+            if Prefs.lastTaiKhoan.lowercased() == "admin" {
+                Section {
+                    MayChuContaboRow()
+                    TenMienRow()
+                }
+            }
+
+            // Cần xử lý → Tiền & lương → Hôm nay → Hàng hoá → Khách & App (02/01/2027), xem TroLyNhom.
+            ForEach(TroLyNhom.allCases, id: \.self) { nhom in cardNhom(nhom) }
         }
         .navigationTitle("Trợ lý ảo")
         .navigationBarTitleDisplayMode(.inline)
@@ -189,8 +183,9 @@ struct TroLyView: View {
         } message: {
             Text(loiBaoSai ?? "")
         }
-        .sheet(item: $suaTon) { d in
-            SuaTonNhanhSheet(dong: d) { Task { await taiLai() } }
+        // Trợ lý chỉ để xem (02/01/2027): chạm dòng tồn kho → mở đúng món đó ở màn Tồn kho, kiểm kê bên đó.
+        .navigationDestination(isPresented: Binding(get: { monTon != nil }, set: { if !$0 { monTon = nil } })) {
+            if let id = monTon { TonKhoChiTietView(nguyenLieuBanHangId: id) { await taiLai() } }
         }
         // Mở màn thì tải lại 1 lần (kể cả đang hiện bản nhớ BoNhoTam); quay về từ màn con push vào thì không tải lại
         // (.task chạy lại mỗi lần view xuất hiện — trước đây chặn bằng cauHoi.isEmpty).
@@ -218,6 +213,8 @@ struct TroLyView: View {
         BoNhoTam.luu("troLy", TroLySnap(cauHoiGoc: cauHoiGoc, canhBao: canhBao, capNhatLuc: capNhatLuc))
         // Câu nào đang mở thì làm mới luôn; câu đã tải mà đang đóng thì bỏ để lần mở sau tải số mới.
         traLoi = traLoi.filter { moRa.contains($0.key) }
+        // Doanh thu hôm nay hiện ngay trên dòng, khỏi bấm mở.
+        if !moRa.contains(Self.maDoanhThu), d.contains(where: { $0.ma == Self.maDoanhThu }) { Task { await hoi(Self.maDoanhThu) } }
         for ma in moRa where !khongQuaChiTiet.contains(ma) { Task { await hoi(ma) } }
         if daTaiSoDuAi { Task { await taiSoDuAi() } }
     }
@@ -458,7 +455,6 @@ struct TroLyView: View {
         return parts.joined(separator: " · ")
     }
 
-    private static let maLayHang = "lay-hang"
     /// Giờ vắng khách bung tại chỗ (29/10/2026 user: không cần màn riêng) — giữ mã "man-…" cho khỏi lệch thứ tự đã kéo.
     private static let maGioVang = "man-gio-vang-khach"
     /// Bão hoà bung tại chỗ bản gọn (01/11/2026, user: xổ ra xem luôn, không mở màn mới).
@@ -485,7 +481,7 @@ struct TroLyView: View {
 
     /// Câu bung tại chỗ nhưng app tự tải, không gọi /chi-tiet.
     private var khongQuaChiTiet: Set<String> {
-        Set([Self.maLayHang, Self.maGioVang, Self.maBaoHoa]).union(Self.maTheoKy).union(maTinhLuong.keys)
+        Set([Self.maGioVang, Self.maBaoHoa]).union(Self.maTheoKy).union(maTinhLuong.keys)
     }
 
     /// Câu tự tải theo ngày/tháng đang chọn (nút ‹ ›, TroLyTheoKyView) — 05/12/2026: chỉ hiện 1 kỳ, không chia đôi cột.
@@ -498,7 +494,6 @@ struct TroLyView: View {
 
     private static let icon: [String: String] = [
         "can-nhap": "cart",
-        "lay-hang": "list.clipboard",
         "ton-kho": "shippingbox",
         "doanh-thu": "chart.line.uptrend.xyaxis",
         "ban-chay": "trophy",
@@ -519,25 +514,24 @@ struct TroLyView: View {
         "app-thong-ke-thang": "calendar.circle",
         "man-gio-vang-khach": "clock",
         "man-bao-hoa": "chart.bar",
-        "man-ban-do-khach": "map",
         "man-voucher-dang-giu": "ticket",
         "so-du-ai": "cpu",
         "han-muc-sepay": "building.columns",
         "nap-xu-nhan-vien": "person.badge.plus",
     ]
 
+    private static let maDoanhThu = "doanh-thu"
     private static let maSoDuAi = "so-du-ai"
     private static let maHanMucSePay = "han-muc-sepay"
 
     /// Mục dời từ Menu sang (user 28/10/2026: trợ lý để đọc/xem, Menu chỉ giữ việc sửa) — app tự chèn vào cuối nhóm
-    /// liên quan, kéo thả như câu hỏi; server không biết các mã này. Màn xem chạm là mở màn riêng, không bung tại chỗ
+    /// liên quan; server không biết các mã này (xếp nhóm ở TroLyNhom). Màn xem chạm là mở màn riêng, không bung tại chỗ
     /// (bản đồ, nhiều biểu đồ không vừa 1 dòng). Tên nhóm phải trùng nhóm server (TroLyService) — lệch thì thành card
     /// riêng. Số dư Zalo OTP vẫn ở Menu vì phải nhập tay số dư.
     private var mucTrenMay: [TroLyCauHoi] {
         [
             TroLyCauHoi(ma: "man-gio-vang-khach", noiDung: "Giờ vắng khách", nhom: "Bán Hàng"),
             TroLyCauHoi(ma: "man-bao-hoa", noiDung: "Phân tích bão hoà", nhom: "Bán Hàng"),
-            TroLyCauHoi(ma: "man-ban-do-khach", noiDung: "Bản đồ khách hàng", nhom: "Bán Hàng"),
             // "Phiên bản app khách" bỏ màn riêng (29/10/2026) — bấm dòng Mới nhất/Bản cũ/Phải cập nhật trong "Máy mới cài App".
         ]
         // 1 thẻ "Tính lương <tên>" cho mỗi người giao có kiểu lương, theo thứ tự trên tài khoản.
@@ -553,8 +547,6 @@ struct TroLyView: View {
     @ViewBuilder private static func manXem(_ ma: String) -> some View {
         switch ma {
         case "man-bao-hoa": BaoHoaView()
-        // Bản đồ offline (12/11/2026); bản Apple Maps cũ mở bằng nút quả táo trên thanh tiêu đề của màn này.
-        case "man-ban-do-khach": BanDoOfflineView()
         case "man-voucher-dang-giu": VoucherDangGiuView()
         default: EmptyView()
         }
@@ -580,26 +572,14 @@ struct TroLyView: View {
         khongHieuUng { traLoi[ma] = tl }
     }
 
-    /// Nhóm theo thứ tự server trả (thứ tự card cố định, chỉ kéo thả trong nhóm).
-    private var nhomCauHoi: [String] {
-        var kq: [String] = []
-        for c in cauHoiGoc where !kq.contains(c.nhom ?? "") { kq.append(c.nhom ?? "") }
-        return kq
-    }
-
-    /// Card Chi Phí nằm trên đầu màn (cạnh Duyệt công thức), các card còn lại nằm dưới thẻ tồn kho.
-    private static let nhomChiPhi = "Chi Phí"
-
-    private var nhomDuoi: [String] { nhomCauHoi.filter { $0 != Self.nhomChiPhi } }
-
-    @ViewBuilder
-    private func cardNhom(_ nhom: String) -> some View {
-        Section {
-            ForEach(cauHoi.filter { ($0.nhom ?? "") == nhom }) { c in cauHoiRow(c) }
+    private func cardNhom(_ nhom: TroLyNhom) -> some View {
+        let ds = nhom.loc(cauHoi)
+        return Section {
+            ForEach(ds) { c in cauHoiRow(c) }
         } header: {
-            if !nhom.isEmpty { Text(nhom) }
+            if !ds.isEmpty { Text(nhom.rawValue) }
         } footer: {
-            if nhom == nhomDuoi.last { Text("Kéo xuống để làm mới.") }
+            if nhom == TroLyNhom.allCases.last { Text("Kéo xuống để làm mới.") }
         }
     }
 
@@ -615,7 +595,7 @@ struct TroLyView: View {
     @ViewBuilder
     private func cauHoiRow(_ c: TroLyCauHoi) -> some View {
         if c.ma == "nap-xu-nhan-vien" {
-            NapXuCheDoRow()
+            NapXuCheDoRow(chiXem: true)
         } else if c.ma == Self.maHanMucSePay {
             // Số dư AI và hạn mức SePay tải cùng lúc (taiSoDuAi). Còn ≤ 30 ngày thì đỏ — trùng mốc backend ghi "Cần xử lý".
             HStack(spacing: 12) {
@@ -683,10 +663,14 @@ struct TroLyView: View {
                         .font(.body.weight(.semibold))
                         .foregroundColor(.brandPrimary)
                         .frame(width: 24)
-                    Text(c.noiDung)
+                    // Có số ngay trên dòng thì nhãn phải ngắn, không thì bị xuống 3 hàng.
+                    Text(c.ma == Self.maDoanhThu ? "Doanh thu hôm nay" : c.noiDung)
                         .font(mo ? .body.weight(.bold) : .body.weight(.medium))
                         .foregroundColor(mo ? .brandPrimary : .primary)
                     Spacer()
+                    if c.ma == Self.maDoanhThu, !mo, let so = traLoi[c.ma]?.tieuDe {
+                        Text(so).font(.body.weight(.semibold)).monospacedDigit().foregroundColor(.primary)
+                    }
                     if dangHoi.contains(c.ma) {
                         ProgressView()
                     } else {
@@ -702,10 +686,7 @@ struct TroLyView: View {
 
             if mo {
                 Group {
-                    if c.ma == Self.maLayHang {
-                        // Có màn tương tác riêng (chọn đại lý, sửa đơn tối thiểu) — không qua chi-tiet.
-                        LayHangView()
-                    } else if c.ma == Self.maGioVang {
+                    if c.ma == Self.maGioVang {
                         GioVangKhachTomTat()
                     } else if c.ma == Self.maBaoHoa {
                         BaoHoaView(tomTat: true)
@@ -713,9 +694,9 @@ struct TroLyView: View {
                         TinhLuongView(shipperTen: shipper)
                     } else if Self.maTheoKy.contains(c.ma) {
                         TroLyTheoKyView(ma: c.ma, theoNgay: c.ma == Self.maThongKeNgay, lamMoiLuc: capNhatLuc,
-                                        onSua: { suaTon = $0 })
+                                        onMoTon: { monTon = $0 })
                     } else if let tl = traLoi[c.ma] {
-                        TroLyTraLoiView(traLoi: tl, onSua: { suaTon = $0 })
+                        TroLyTraLoiView(traLoi: tl, onMoTon: { monTon = $0 })
                     } else if !dangHoi.contains(c.ma) {
                         Text("Không tải được, chạm lại để thử.").font(.subheadline).foregroundColor(.textMuted)
                     }
@@ -741,7 +722,7 @@ struct TroLyTheoKyView: View {
     var theoNgay = false
     /// Kéo xuống làm mới ở màn Trợ lý đổi giá trị này → tải lại tháng đang xem.
     var lamMoiLuc: Date?
-    var onSua: ((TroLyTraLoi.Dong) -> Void)? = nil
+    var onMoTon: ((String) -> Void)? = nil
 
     @State private var thang = Date()   // ngày/tháng đang xem
     @State private var traLoi: TroLyTraLoi?
@@ -783,7 +764,7 @@ struct TroLyTheoKyView: View {
             .tint(.brandPrimary)
 
             if let traLoi {
-                TroLyTraLoiView(traLoi: traLoi, onSua: onSua)
+                TroLyTraLoiView(traLoi: traLoi, onMoTon: onMoTon)
                     .opacity(dangTai ? 0.5 : 1)
             } else if !daTai {
                 ProgressView().frame(maxWidth: .infinity)
@@ -827,7 +808,7 @@ struct TroLyTheoKyView: View {
 struct TroLyTraLoiView: View {
     let traLoi: TroLyTraLoi
     /// Có thì dòng tồn kho bấm vào được để sửa nhanh.
-    var onSua: ((TroLyTraLoi.Dong) -> Void)? = nil
+    var onMoTon: ((String) -> Void)? = nil
     /// Dòng đang chọn trong báo cáo chia cột ("cột|tên dòng") — chỉ hiện chi tiết dòng đó, không hiện tất cả.
     @State private var chonCot: String?
 
@@ -883,7 +864,7 @@ struct TroLyTraLoiView: View {
             if traLoi.cot?.isEmpty == false {
                 EmptyView()
             } else if !traLoi.dong.isEmpty && !anDong {
-                TroLyDongList(dong: traLoi.dong, onSua: onSua)
+                TroLyDongList(dong: traLoi.dong, onMoTon: onMoTon)
             } else if traLoi.dong.isEmpty, let tdiep = traLoi.thongDiep {
                 Label(tdiep, systemImage: traLoi.trangThai == "ok" ? "checkmark.circle.fill" : "info.circle")
                     .font(.subheadline)
@@ -909,7 +890,7 @@ enum TroLyMau {
 struct TroLyDongList: View {
     let dong: [TroLyTraLoi.Dong]
     /// Có thì dòng tồn kho (có nguyenLieuBanHangId) bấm vào được, hiện bút chì nhỏ bên phải.
-    var onSua: ((TroLyTraLoi.Dong) -> Void)? = nil
+    var onMoTon: ((String) -> Void)? = nil
 
     /// Dòng có `con` đang bung (Thống kê ngày/tháng nhóm App, 01/11/2026: mỗi dòng là 1 câu cũ, bấm xem chi tiết).
     @State private var moCon: Set<String> = []
@@ -941,8 +922,8 @@ struct TroLyDongList: View {
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .foregroundColor(d.mucDo == "het" || d.mucDo == "thap" ? TroLyMau.theoMucDo(d.mucDo) : .primary)
-                    if d.nguyenLieuBanHangId != nil, onSua != nil {
-                        Image(systemName: "pencil").font(.caption).foregroundColor(.textMuted)
+                    if d.nguyenLieuBanHangId != nil, onMoTon != nil {
+                        Image(systemName: "chevron.right").font(.caption).foregroundColor(.textMuted)
                     }
                     if d.con?.isEmpty == false {
                         Image(systemName: "chevron.down")
@@ -957,7 +938,7 @@ struct TroLyDongList: View {
                     if d.con?.isEmpty == false {
                         khongHieuUng { if moCon.contains(d.ten) { moCon.remove(d.ten) } else { moCon.insert(d.ten) } }
                     } else if d.nguyenLieuBanHangId != nil {
-                        onSua?(d)
+                        if let id = d.nguyenLieuBanHangId { onMoTon?(id) }
                     }
                 }
                 // Danh sách con nằm trong thẻ nền trắng riêng — mở nhiều dòng cùng lúc không dính vào dòng kế (user 01/11/2026).
