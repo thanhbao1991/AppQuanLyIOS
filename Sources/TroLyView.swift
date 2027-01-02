@@ -71,6 +71,13 @@ struct CanhBaoHeThong: Codable, Identifiable, Equatable {
     let lanCuoiLuc: String
     var daXuLy: Bool
     let xuLyLuc: String?
+    /// Thẻ "Khách … không nhận được mã Zalo — gọi đọc mã" (02/01/2027): SĐT cần gọi → hiện 2 nút "Gọi" / "SĐT không đúng".
+    var sdtGoiDocMa: String? = nil
+
+    var urlGoi: URL? {
+        guard let s = sdtGoiDocMa, !s.isEmpty, s.allSatisfy(\.isNumber) else { return nil }
+        return URL(string: "tel:\(s)")
+    }
 }
 
 /// Số việc cần xử lý trên nút ✨ (0 với tài khoản không phải Admin).
@@ -112,6 +119,8 @@ struct TroLyView: View {
     @State private var xemDaXuLy = false
     @State private var moCanhBao: Set<String> = []
     /// Việc vừa được chạm 2 lần để sao chép — hiện "Đã sao chép" ~1,5 giây.
+    @State private var dangBaoSai: String?
+    @State private var loiBaoSai: String?
     @State private var daSaoChep: String?
     /// Món tồn kho vừa chạm (id nguyên liệu bán hàng) → mở chi tiết món đó.
     @State private var monTon: String?
@@ -169,6 +178,11 @@ struct TroLyView: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .refreshable { await taiLai() }
+        .alert("Chưa báo được cho khách", isPresented: Binding(get: { loiBaoSai != nil }, set: { if !$0 { loiBaoSai = nil } })) {
+            Button("Đóng", role: .cancel) {}
+        } message: {
+            Text(loiBaoSai ?? "")
+        }
         // Trợ lý chỉ để xem (02/01/2027): chạm dòng tồn kho → mở đúng món đó ở màn Tồn kho, kiểm kê bên đó.
         .navigationDestination(isPresented: Binding(get: { monTon != nil }, set: { if !$0 { monTon = nil } })) {
             if let id = monTon { TonKhoChiTietView(nguyenLieuBanHangId: id) { await taiLai() } }
@@ -271,6 +285,8 @@ struct TroLyView: View {
                     Text(Self.dongPhu(cb)).font(.caption2).foregroundColor(.textMuted)
                 }
 
+                if cb.sdtGoiDocMa != nil, !cb.daXuLy { nutGoiDocMa(cb) }
+
                 // Việc gom "Duyệt tên gửi Zalo" (30/10/2026): mở ra là danh sách khách, mỗi khách 2 nút.
                 if mo, cb.loai == "TenZalo", !cb.daXuLy {
                     TenZaloDuyetList { Task { await taiCanhBao() } }
@@ -321,6 +337,39 @@ struct TroLyView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// 2 nút của thẻ "gọi đọc mã" (chủ quán 02/01/2027). Bấm nhầm "SĐT không đúng" → bỏ tick thẻ ở "Đã xử lý" là gỡ được.
+    private func nutGoiDocMa(_ cb: CanhBaoHeThong) -> some View {
+        HStack(spacing: 10) {
+            if let url = cb.urlGoi {
+                // Không dùng Label: trong List nó tô icon màu xanh dương và đẩy chữ ra xa.
+                Button { UIApplication.shared.open(url) } label: {
+                    HStack(spacing: 6) { Image(systemName: "phone.fill"); Text("Gọi") }.foregroundColor(.white)
+                }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+            }
+            Button("SĐT không đúng") { Task { await sdtKhongDung(cb) } }
+                .buttonStyle(.bordered)
+                .tint(.dangerColor)
+        }
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .disabled(dangBaoSai == cb.id)
+        .padding(.top, 4)
+    }
+
+    private func sdtKhongDung(_ cb: CanhBaoHeThong) async {
+        dangBaoSai = cb.id
+        let kq = await APIClient.shared.baoSdtKhongDung(canhBaoId: cb.id)
+        dangBaoSai = nil
+        guard kq.success else {
+            loiBaoSai = kq.message ?? "Chưa báo được cho khách, thử lại."
+            return
+        }
+        await taiCanhBao()
+        if xemDaXuLy { await taiDaXuLy() }
     }
 
     private func saoChep(_ cb: CanhBaoHeThong) {
