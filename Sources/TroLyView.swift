@@ -151,7 +151,8 @@ struct TroLyView: View {
 
             // 12/11/2026 (user): bỏ thẻ tình trạng tồn kho trên cùng — trùng "Cần nhập hàng gì?" (thẻ đó luôn mở sẵn).
 
-            // Máy chủ Contabo (chủ quán 23/12/2026): chỉ admin; không phụ thuộc backend — backend chết vẫn hiện để bật lại.
+            // Máy chủ Contabo (chủ quán 23/12/2026): chỉ admin; không phụ thuộc backend — backend chết vẫn hiện.
+            // Dòng ở đây chỉ báo tình trạng, chạm = mở màn đầy đủ (bật lại, sửa DNS, khoá API) — lối vào chính ở Menu › Hệ thống.
             if Prefs.lastTaiKhoan.lowercased() == "admin" {
                 Section {
                     MayChuContaboRow()

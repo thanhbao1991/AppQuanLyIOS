@@ -466,6 +466,19 @@ private struct MoreMenuView: View {
                     } label: {
                         MenuLabel("Cấu hình App nhân viên", "bell.badge")
                     }
+                    // Bật lại máy chủ, sửa DNS, nhập khoá API (02/01/2027). Trợ lý ảo chỉ hiện tình trạng, chạm cũng vào màn này.
+                    if Prefs.lastTaiKhoan.lowercased() == "admin" {
+                        NavigationLink {
+                            MayChuContaboView()
+                        } label: {
+                            MenuLabel("Máy chủ", "server.rack")
+                        }
+                        NavigationLink {
+                            TenMienView()
+                        } label: {
+                            MenuLabel("Tên miền", "globe")
+                        }
+                    }
                 }
 
                 // Quy tắc 02/01/2027: Trợ lý ảo chỉ để xem (trừ Cần xử lý), việc sửa/cấu hình/bật tắt nằm ở Menu.
