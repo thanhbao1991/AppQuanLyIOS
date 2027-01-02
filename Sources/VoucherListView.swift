@@ -35,6 +35,11 @@ struct VoucherListView: View {
                         ThongKeLoadErrorBanner(text: "Chưa tải được danh sách voucher") { Task { await load() } }
                             .listRowSeparator(.hidden)
                     }
+                    NavigationLink { VoucherDangGiuView() } label: {
+                        IconLabel("Khách đang giữ voucher", "person.2")
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                     if items.isEmpty && loadFailed {
                         EmptyView()
                     } else if items.isEmpty {

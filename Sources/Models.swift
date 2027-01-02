@@ -927,6 +927,46 @@ struct VoucherDto: Codable, Identifiable {
     var bacGiam: [VoucherBacGiamDto]?
 }
 
+/// Khách đang giữ voucher tháng / Top (VoucherDangGiuDto bên Backend, 02/01/2027).
+struct VoucherDangGiuDto: Decodable {
+    let soKhach: Int
+    let tongTien: Double
+    /// "2027-01-31T00:00:00"
+    let hanDung: String?
+    let khachs: [VoucherDangGiuKhachDto]
+
+    /// "31/01"
+    var hanNgan: String? {
+        guard let phan = hanDung?.prefix(10).split(separator: "-"), phan.count == 3 else { return nil }
+        return "\(phan[2])/\(phan[1])"
+    }
+}
+
+struct VoucherDangGiuKhachDto: Decodable, Identifiable {
+    let khachHangId: String
+    let ten: String
+    let soDienThoai: String?
+    let tongTien: Double
+    let vouchers: [VoucherDangGiuDongDto]
+    var id: String { khachHangId }
+}
+
+struct VoucherDangGiuDongDto: Decodable {
+    let ten: String
+    let soTien: Double
+}
+
+enum VoucherDangGiuLoi: Error {
+    case mayChuChuaCo, taiLoi
+
+    var cau: String {
+        switch self {
+        case .mayChuChuaCo: return "Máy chủ chưa cập nhật mục này"
+        case .taiLoi: return "Chưa tải được danh sách"
+        }
+    }
+}
+
 /// 1 bậc của voucher giảm theo giá trị đơn: đơn từ donTu thì giảm giam (VoucherBacGiamDto bên Backend).
 struct VoucherBacGiamDto: Codable, Hashable {
     let donTu: Double

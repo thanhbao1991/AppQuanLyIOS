@@ -1063,6 +1063,15 @@ actor APIClient {
 
     func getVoucherList() async -> [VoucherDto] { await getVoucherListOrNil() ?? [] }
 
+    /// Khách đang giữ voucher tháng / Top. Máy chủ bản cũ chưa có đường này trả 404/405 (đã có PUT/DELETE /api/Voucher/{id}).
+    func getVoucherDangGiu() async -> Result<VoucherDangGiuDto, VoucherDangGiuLoi> {
+        let (data, resp) = await send(makeRequest("/api/Voucher/dang-giu"))
+        if let ma = resp?.statusCode, ma == 404 || ma == 405 { return .failure(.mayChuChuaCo) }
+        guard let data, let env = try? JSONDecoder().decode(ApiEnvelope<VoucherDangGiuDto>.self, from: data), env.isSuccess,
+              let kq = env.data else { return .failure(.taiLoi) }
+        return .success(kq)
+    }
+
     func createVoucher(_ v: VoucherRequest) async -> ActionResult {
         let req = makeRequest("/api/Voucher", method: "POST", body: jsonBody(v))
         return await executeAction(req)
