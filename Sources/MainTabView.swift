@@ -318,11 +318,12 @@ private struct MenuLabel: View {
     let icon: String
     init(_ tieuDe: String, _ icon: String) { self.tieuDe = tieuDe; self.icon = icon }
     var body: some View {
-        Label {
-            Text(tieuDe)
-        } icon: {
-            Image(systemName: icon).foregroundStyle(Color.brandPrimary)
+        // Cùng kiểu icon, chữ, khoảng cách với các dòng Trợ lý ảo (02/01/2027).
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.body.weight(.semibold)).foregroundStyle(Color.brandPrimary).frame(width: 24)
+            Text(tieuDe).font(.body.weight(.medium))
         }
+        .padding(.vertical, 4)
     }
 }
 
@@ -404,6 +405,11 @@ private struct MoreMenuView: View {
                     } label: {
                         MenuLabel("Tồn kho", "shippingbox")
                     }
+                    NavigationLink {
+                        LayHangManView()
+                    } label: {
+                        MenuLabel("Lên đơn lấy hàng", "cart.badge.plus")
+                    }
                 }
 
                 Section("Khách hàng") {
@@ -425,6 +431,12 @@ private struct MoreMenuView: View {
                     } label: {
                         MenuLabel("Tên đường", "signpost.right")
                     }
+                    // Bản đồ offline; bản Apple Maps cũ mở bằng nút quả táo trên thanh tiêu đề của màn này.
+                    NavigationLink {
+                        BanDoOfflineView()
+                    } label: {
+                        MenuLabel("Bản đồ khách hàng", "map")
+                    }
                     NavigationLink {
                         VoucherListView()
                     } label: {
@@ -440,6 +452,7 @@ private struct MoreMenuView: View {
                     } label: {
                         MenuLabel("Cấu hình App khách", "gift")
                     }
+                    NapXuCheDoRow()
                 }
 
                 Section("Hệ thống") {
@@ -455,9 +468,8 @@ private struct MoreMenuView: View {
                     }
                 }
 
-                // Các màn chỉ để xem (Bản đồ, Bão hoà, Tính lương, Giờ vắng khách, Phiên bản app khách, Số dư AI, Số dư Zalo) đã
-                // dời sang Trợ lý ảo (28/10/2026) — Menu giữ việc sửa/cấu hình.
-                Section("Công cụ") {
+                // Quy tắc 02/01/2027: Trợ lý ảo chỉ để xem (trừ Cần xử lý), việc sửa/cấu hình/bật tắt nằm ở Menu.
+                Section("Công cụ kỹ thuật") {
                     NavigationLink {
                         VideoThoaiView()
                     } label: {
