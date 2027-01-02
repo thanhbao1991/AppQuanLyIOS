@@ -254,16 +254,17 @@ struct HoaDonDetailView: View {
                     if d.giamGia > 0 {
                         VStack(alignment: .leading, spacing: 2) {
                             infoRow("Giảm giá", HoaDonFormatting.money(d.giamGia))
-                            if let lyDo = d.lyDoGiamGia, !lyDo.isEmpty {
+                            // Voucher tháng: tên nằm ngay trên công tắc bên dưới, khỏi ghi lặp.
+                            if let lyDo = d.lyDoGiamGia, !lyDo.isEmpty, !daApVoucherThang(d) {
                                 Text("\(Image(systemName: "tag")) \(lyDo)")
                                     .font(.caption)
                                     .foregroundColor(.textMuted)
                             }
                         }
                     }
+                    congTacVoucherThang(d)
                     infoRow("Thành tiền", HoaDonFormatting.money(d.thanhTien))
                     congTacXu(d)
-                    congTacVoucherThang(d)
                     if d.daThu > 0 {
                         // Thu 1 phương thức: ghi rõ ngay trước số tiền (chủ quán 01/12/2026); nhiều phương thức thì tách dòng bên dưới.
                         let cach = paymentBreakdown(d)
@@ -791,10 +792,11 @@ struct HoaDonDetailView: View {
 
     /// Voucher tháng (chủ quán 22/12/2026 — từ 01/01/2027 thay Xu tháng): khách CHƯA có app thì nhân viên áp hộ ở đây.
     /// Đơn đã gắn voucher tháng (lyDoGiamGia = tên voucher do backend trả) thì công tắc bật, gạt tắt là gỡ. Gạt chiều nào cũng hỏi xác nhận trước.
+    /// Nằm ngay dưới "Giảm giá", mang luôn tên voucher (chủ quán 02/01/2027: "cho lên dòng trên, kết hợp với tên voucher").
     @ViewBuilder
     private func congTacVoucherThang(_ d: HoaDonDetailDto) -> some View {
         let ten = d.tenKhachHangText?.isEmpty == false ? d.tenKhachHangText! : "khách"
-        let daAp = d.lyDoGiamGia?.contains("Tích Điểm Tháng") == true || d.lyDoGiamGia?.contains("Quà Tích Luỹ Tháng") == true
+        let daAp = daApVoucherThang(d)
         let giaTri: Double = xuApp?.voucherThang ?? 0
         let soTien: Double = min(giaTri, d.conLai)
         let du: Double = giaTri - soTien
@@ -807,9 +809,13 @@ struct HoaDonDetailView: View {
                     voucherDangXacNhan = bat
                     pendingAction = bat ? .voucherThang(soTien: soTien, ten: ten, du: du, hoi: du > 0 ? xuApp?.canhBaoDu : nil) : .boVoucherThang(ten: ten)
                 }
-            ), soTien: daAp ? 0 : soTien)
+            ), soTien: daAp ? 0 : soTien, ten: daAp ? VoucherThangForm.tenTrongLyDo(d.lyDoGiamGia) : nil)
             .disabled(busy)
         }
+    }
+
+    private func daApVoucherThang(_ d: HoaDonDetailDto) -> Bool {
+        d.lyDoGiamGia?.contains("Tích Điểm Tháng") == true || d.lyDoGiamGia?.contains("Quà Tích Luỹ Tháng") == true
     }
 
     /// Đơn ngày trước chưa ghi nợ: backend ghi khoản thu vào NGÀY CŨ (HoaDonThanhToanService) nên Xu trừ rồi không hoàn được.
