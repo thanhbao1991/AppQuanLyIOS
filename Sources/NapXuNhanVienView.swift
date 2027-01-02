@@ -248,8 +248,9 @@ struct NapXuDuyetList: View {
     }
 }
 
-/// Trợ lý › Chi Phí: trạng thái chế độ nạp qua nhân viên; chủ quán bật/tắt tay.
+/// Trạng thái chế độ nạp qua nhân viên. Menu › Khách hàng: chủ quán bật/tắt tay; Trợ lý ảo (chiXem): chỉ báo Đang mở/Tắt.
 struct NapXuCheDoRow: View {
+    var chiXem = false
     @State private var tt: NapXuNhanVienTrangThaiDto?
     @State private var dangLuu = false
     @State private var loi: String?
@@ -263,7 +264,7 @@ struct NapXuCheDoRow: View {
                 Text("Nạp Xu qua nhân viên").font(.body.weight(.medium))
                 Spacer()
                 if let tt {
-                    if laAdmin {
+                    if laAdmin && !chiXem {
                         Toggle("", isOn: Binding(get: { tt.batTay }, set: { v in Task { await batTay(v) } }))
                             .labelsHidden().disabled(dangLuu)
                     } else {

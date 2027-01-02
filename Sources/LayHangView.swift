@@ -176,7 +176,20 @@ final class LayHangModel: ObservableObject {
     }
 }
 
-// MARK: - Màn "Lên đơn lấy hàng" (mở ngay trong Trợ lý ảo)
+// MARK: - Màn "Lên đơn lấy hàng" (Menu › Kho, từ 02/01/2027 — trước đó bung trong Trợ lý ảo)
+
+struct LayHangManView: View {
+    var body: some View {
+        List { LayHangView().padding(.vertical, 6) }
+            .scrollContentBackground(.hidden)
+            .background(Color.appNen)
+            .navigationTitle("Lên đơn lấy hàng")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.brandGradient, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+}
 
 /// Chọn đại lý → hàng nên lấy sao cho đủ SỐ LƯỢNG tối thiểu (mặc định 4, thùng/cây/bao tính như nhau, sửa được, lưu được) và các món hết đều
 /// nhau. Món có công thức tính bằng code; món không có công thức do AI ước theo lịch sử mua (có nhãn "AI ước").

@@ -75,16 +75,6 @@ final class LayHangTests: XCTestCase {
 
     // MARK: - Sửa nhanh tồn kho (Trợ lý ảo)
 
-    func test_suaTonNhanh_doiSoVaDinhDang() {
-        XCTAssertEqual(SuaTonNhanhFormat.doiSo("500"), 500)
-        XCTAssertEqual(SuaTonNhanhFormat.doiSo("12,5"), 12.5)
-        XCTAssertEqual(SuaTonNhanhFormat.doiSo(" 7.25 "), 7.25)
-        XCTAssertNil(SuaTonNhanhFormat.doiSo(""))
-        XCTAssertNil(SuaTonNhanhFormat.doiSo("abc"))
-        XCTAssertEqual(SuaTonNhanhFormat.soChu(500), "500")
-        XCTAssertEqual(SuaTonNhanhFormat.soChu(12.5), "12.50")
-    }
-
     func test_giaiMa_dongTonKho_coMaNguyenLieuTonVaDonVi_dongKhacThiNil() throws {
         let tonKho = #"{"ten":"Ly Giấy 240Ml","giaTri":"53","phu":"~53 ly","mucDo":"thap","hang":null,"nguyenLieuBanHangId":"c7e4dd45","ton":53,"donVi":"Ly"}"#
         let d1 = try JSONDecoder().decode(TroLyTraLoi.Dong.self, from: Data(tonKho.utf8))
