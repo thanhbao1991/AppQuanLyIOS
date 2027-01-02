@@ -346,7 +346,10 @@ struct TroLyView: View {
     private func nutGoiDocMa(_ cb: CanhBaoHeThong) -> some View {
         HStack(spacing: 10) {
             if let url = cb.urlGoi {
-                Button { UIApplication.shared.open(url) } label: { Label("Gọi", systemImage: "phone.fill") }
+                // Không dùng Label: trong List nó tô icon màu xanh dương và đẩy chữ ra xa.
+                Button { UIApplication.shared.open(url) } label: {
+                    HStack(spacing: 6) { Image(systemName: "phone.fill"); Text("Gọi") }.foregroundColor(.white)
+                }
                     .buttonStyle(.borderedProminent)
                     .tint(.green)
             }
