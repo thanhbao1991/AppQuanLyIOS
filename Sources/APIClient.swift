@@ -1019,6 +1019,11 @@ actor APIClient {
         return await executeAction(req)
     }
 
+    /// Thẻ "gọi đọc mã": quán gọi mà số không đúng → app khách đang chờ hiện câu báo kiểm tra lại số, thẻ coi như xong (02/01/2027).
+    func baoSdtKhongDung(canhBaoId: String) async -> ActionResult {
+        await executeAction(makeRequest("/api/TroLy/canh-bao/\(canhBaoId)/sdt-khong-dung", method: "POST"))
+    }
+
     func markThongBaoSeen() async -> ActionResult {
         let req = makeRequest("/api/ThongBaoNoiBo/danh-dau-da-xem", method: "POST")
         return await executeAction(req)
