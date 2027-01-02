@@ -471,6 +471,7 @@ struct TroLyView: View {
         "man-gio-vang-khach": "clock",
         "man-bao-hoa": "chart.bar",
         "man-ban-do-khach": "map",
+        "man-voucher-dang-giu": "ticket",
         "so-du-ai": "cpu",
         "han-muc-sepay": "building.columns",
         "nap-xu-nhan-vien": "person.badge.plus",
@@ -493,7 +494,9 @@ struct TroLyView: View {
         // 1 thẻ "Tính lương <tên>" cho mỗi người giao có kiểu lương, theo thứ tự trên tài khoản.
         + nhanVienGiao.filter { $0.kieuLuong != nil }.sorted { $0.thuTu < $1.thuTu }
             .map { TroLyCauHoi(ma: Self.maLuong($0.ten), noiDung: "Tính lương \($0.ten)", nhom: "Chi Phí") }
-        + [TroLyCauHoi(ma: Self.maSoDuAi, noiDung: "Số dư AI (OpenRouter)", nhom: "Chi Phí"),
+        // Ngay dưới Tính lương (chủ quán 02/01/2027).
+        + [TroLyCauHoi(ma: "man-voucher-dang-giu", noiDung: "Khách đang giữ voucher", nhom: "Chi Phí"),
+           TroLyCauHoi(ma: Self.maSoDuAi, noiDung: "Số dư AI (OpenRouter)", nhom: "Chi Phí"),
            TroLyCauHoi(ma: Self.maHanMucSePay, noiDung: "Giao dịch SePay còn lại", nhom: "Chi Phí"),
            TroLyCauHoi(ma: "nap-xu-nhan-vien", noiDung: "Nạp Xu qua nhân viên", nhom: "Chi Phí")]
     }
@@ -503,6 +506,7 @@ struct TroLyView: View {
         case "man-bao-hoa": BaoHoaView()
         // Bản đồ offline (12/11/2026); bản Apple Maps cũ mở bằng nút quả táo trên thanh tiêu đề của màn này.
         case "man-ban-do-khach": BanDoOfflineView()
+        case "man-voucher-dang-giu": VoucherDangGiuView()
         default: EmptyView()
         }
     }
